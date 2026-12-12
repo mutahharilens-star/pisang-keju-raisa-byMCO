@@ -1,0 +1,2514 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>Kurir Pisang Keju Raisa - 2D Open Map</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=VT323&display=swap" rel="stylesheet">
+  <style>
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100dvh;
+      overflow: hidden;
+      background: radial-gradient(circle at center, #1e293b 0%, #090d16 100%);
+      font-family: 'VT323', monospace;
+      touch-action: none;
+    }
+    .font-pixel {
+      font-family: 'Press Start 2P', monospace;
+    }
+    canvas {
+      display: block;
+      image-rendering: auto;
+    }
+    /* Bingkai Portrait 9:16 di layar lebar & full screen di smartphone portrait */
+    #appViewport {
+      position: relative;
+      width: 100%;
+      height: 100dvh;
+      overflow: hidden;
+      background: #1a2c17;
+    }
+    @media (min-width: 520px) and (min-aspect-ratio: 4/5) {
+      #appViewport {
+        height: min(96dvh, 880px);
+        width: calc(min(96dvh, 880px) * 9 / 16);
+        max-width: 96vw;
+        border-radius: 28px;
+        border: 5px solid #334155;
+        box-shadow: 0 24px 60px rgba(0, 0, 0, 0.8), 0 0 0 1px rgba(255, 255, 255, 0.08);
+      }
+    }
+    /* Harvest Moon Wooden Panel Style */
+    .hm-panel {
+      background: #f5e6c8;
+      border: 4px solid #5c3a21;
+      box-shadow: inset 0 0 0 3px #d9b88c, 0 8px 0 #3b2313, 0 14px 28px rgba(0,0,0,0.6);
+      border-radius: 14px;
+      color: #3b2313;
+    }
+    .hm-btn {
+      background: linear-gradient(180deg, #f59e0b 0%, #d97706 100%);
+      border: 3px solid #5c3a21;
+      box-shadow: inset 0 3px 0 rgba(255,255,255,0.4), 0 4px 0 #5c3a21;
+      color: #fff;
+      text-shadow: 2px 2px 0 #5c3a21;
+      border-radius: 10px;
+      transition: transform 0.08s ease, box-shadow 0.08s ease;
+      cursor: pointer;
+    }
+    .hm-btn:active {
+      transform: translateY(3px);
+      box-shadow: inset 0 2px 0 rgba(255,255,255,0.3), 0 1px 0 #5c3a21;
+    }
+    .hm-btn-green {
+      background: linear-gradient(180deg, #22c55e 0%, #15803d 100%);
+    }
+    .hm-btn-blue {
+      background: linear-gradient(180deg, #3b82f6 0%, #1d4ed8 100%);
+    }
+    /* Gamepad Action Buttons */
+    .action-btn {
+      width: 68px;
+      height: 68px;
+      border-radius: 9999px;
+      border: 3px solid rgba(255,255,255,0.88);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      font-family: 'Press Start 2P', monospace;
+      color: #fff;
+      box-shadow: 0 6px 0 rgba(0,0,0,0.48), inset 0 4px 6px rgba(255,255,255,0.38);
+      transition: transform 0.06s;
+      position: relative;
+      overflow: hidden;
+      cursor: pointer;
+    }
+    .action-btn:active, .action-btn.pressed {
+      transform: translateY(4px) scale(0.95);
+      box-shadow: 0 2px 0 rgba(0,0,0,0.48);
+    }
+    .btn-a {
+      background: radial-gradient(circle at 30% 30%, #4ade80, #16a34a 70%, #14532d);
+    }
+    .btn-b {
+      background: radial-gradient(circle at 30% 30%, #fb923c, #ea580c 70%, #7c2d12);
+    }
+    .retro-scroll::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    .retro-scroll::-webkit-scrollbar-track {
+      background: rgba(92, 58, 33, 0.15);
+      border-radius: 4px;
+    }
+    .retro-scroll::-webkit-scrollbar-thumb {
+      background: #8c5a32;
+      border-radius: 4px;
+    }
+    input, button {
+      user-select: text;
+      -webkit-user-select: text;
+    }
+  </style>
+</head>
+<body class="w-full h-full overflow-hidden flex items-center justify-center">
+
+  <!-- ==================== PORTRAIT VIEWPORT CONTAINER ==================== -->
+  <div id="appViewport">
+
+    <!-- ==================== GAME CANVAS ==================== -->
+    <canvas id="gameCanvas" class="w-full h-full"></canvas>
+
+    <!-- ==================== IN-GAME HUD (PORTRAIT LAYOUT) ==================== -->
+    <div id="hudLayer" class="hidden absolute inset-0 pointer-events-none z-20">
+
+      <!-- TOP BAR: MUSIC (LEFT) + SCOREBOARD 60% (CENTER) + CHAT (RIGHT) -->
+      <div class="absolute top-2 left-2 right-2 flex items-start justify-between gap-1.5 pointer-events-none z-30">
+        <!-- TOP-LEFT MUSIC TOGGLE -->
+        <button id="btnToggleMusic" class="pointer-events-auto shrink-0 px-2 py-1.5 rounded-xl text-white text-[9px] font-pixel border border-amber-400/50 shadow-lg flex items-center gap-1 transition active:scale-95" style="background: rgba(15, 23, 42, 0.72);" title="Matikan / Nyalakan Musik Latar">
+          🔊 Musik
+        </button>
+
+        <!-- TOP-CENTER SCOREBOARD (60% OPACITY) -->
+        <div class="pointer-events-auto flex-1 max-w-[230px] flex flex-col items-center gap-1">
+          <div class="w-full rounded-xl px-2.5 py-1.5 border border-amber-400/50 text-white shadow-lg backdrop-blur-[2px]" style="background: rgba(15, 23, 42, 0.6);">
+            <div class="flex items-center justify-between border-b border-white/20 pb-1 mb-1 gap-1">
+              <div class="flex items-center gap-1">
+                <span class="text-amber-300 text-[10px] font-pixel">⏱</span>
+                <span id="hudTimer" class="font-pixel text-[10px] text-amber-300 tracking-wide">05:00</span>
+              </div>
+              <div class="flex items-center gap-1">
+                <span class="text-[10px] text-emerald-300 font-pixel">🍌</span>
+                <span id="hudMyScore" class="font-pixel text-[10px] text-white">0</span>
+              </div>
+              <div class="flex items-center gap-1">
+                <button id="btnMute" class="px-1 py-0.5 rounded bg-white/15 hover:bg-white/25 text-[11px]" title="Efek Suara">🔊</button>
+                <button id="btnExitGame" class="px-1.5 py-0.5 rounded bg-red-600/85 hover:bg-red-500 text-[8px] font-pixel text-white">OUT</button>
+              </div>
+            </div>
+            <div id="hudTop3" class="flex flex-col gap-0.5 text-sm leading-tight">
+              <div class="text-center text-white/70 text-xs">Memuat skor...</div>
+            </div>
+          </div>
+
+          <!-- Carrying Status Pill -->
+          <div id="carryBadge" class="hidden px-2.5 py-0.5 rounded-full bg-amber-400/95 border-2 border-amber-900 text-amber-950 font-pixel text-[7px] text-center shadow animate-bounce">
+            🍌 ANTAR KE RUMAH 1 / 2!
+          </div>
+        </div>
+
+        <!-- TOP-RIGHT LIVE CHAT WITH @MENTION -->
+        <div id="chatContainer" class="pointer-events-auto shrink-0 flex flex-col items-end relative">
+          <button id="btnToggleChat" class="px-2 py-1.5 rounded-xl text-white text-[9px] font-pixel border border-white/25 shadow flex items-center gap-1" style="background: rgba(15, 23, 42, 0.72);">
+            💬 CHAT
+          </button>
+          <div id="chatBox" class="hidden absolute top-9 right-0 w-[235px] rounded-xl p-2 border border-white/25 flex flex-col gap-1.5 shadow-2xl backdrop-blur-sm" style="background: rgba(15, 23, 42, 0.85);">
+            <div id="chatMessages" class="h-28 overflow-y-auto retro-scroll flex flex-col gap-1 pr-1 text-base leading-none text-white">
+              <div class="text-amber-200/90 text-sm">Awas mobil di jalan aspal! Ketik @ untuk mention.</div>
+            </div>
+            <div id="mentionChips" class="hidden flex-wrap gap-1 max-h-14 overflow-y-auto retro-scroll pb-0.5"></div>
+            <form id="chatForm" class="flex gap-1">
+              <input id="chatInput" type="text" maxlength="80" placeholder="Ketik pesan / @nama..." class="flex-1 min-w-0 bg-slate-900/90 text-white text-sm px-2 py-1 rounded-lg border border-white/25 focus:outline-none focus:border-amber-400" autocomplete="off" />
+              <button type="submit" class="px-2 py-1 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs">➤</button>
+            </form>
+          </div>
+        </div>
+      </div>
+
+      <!-- BOTTOM-LEFT VIRTUAL ANALOG JOYSTICK -->
+      <div id="joystickZone" class="absolute bottom-6 left-4 pointer-events-auto w-32 h-32 rounded-full flex items-center justify-center border-2 border-white/30 shadow-inner" style="background: rgba(15, 23, 42, 0.35);">
+        <div id="joystickBase" class="w-24 h-24 rounded-full border-2 border-white/25 flex items-center justify-center relative" style="background: rgba(255,255,255,0.08);">
+          <div id="joystickKnob" class="w-12 h-12 rounded-full bg-gradient-to-br from-amber-200 to-amber-500 border-2 border-amber-900 shadow-lg pointer-events-none" style="transform: translate(0px, 0px);"></div>
+        </div>
+      </div>
+
+      <!-- BOTTOM-RIGHT ACTION BUTTONS (A & B) -->
+      <div class="absolute bottom-7 right-4 pointer-events-auto flex items-end gap-3">
+        <div class="flex flex-col items-center gap-1 mb-3">
+          <button id="btnB" class="action-btn btn-b" aria-label="Dorong">
+            <span class="text-lg leading-none">B</span>
+            <span class="text-[8px] mt-1 font-sans font-bold tracking-tight">DORONG</span>
+            <div id="btnBCooldown" class="hidden absolute inset-0 bg-black/65 flex items-center justify-center text-xs font-pixel text-amber-300">2.5</div>
+          </button>
+        </div>
+        <div class="flex flex-col items-center gap-1">
+          <button id="btnA" class="action-btn btn-a" aria-label="Ambil atau Lepas">
+            <span class="text-lg leading-none">A</span>
+            <span id="btnALabel" class="text-[8px] mt-1 font-sans font-bold tracking-tight">AMBIL</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- TOAST NOTIFICATION -->
+      <div id="toastMsg" class="hidden absolute bottom-40 left-1/2 -translate-x-1/2 w-[88%] px-3 py-1.5 rounded-full bg-slate-900/90 border border-amber-400 text-amber-300 font-pixel text-[8px] text-center shadow-xl z-30"></div>
+    </div>
+
+    <!-- ==================== START / REGISTRATION MODAL ==================== -->
+    <div id="loginModal" class="absolute inset-0 z-30 flex items-center justify-center p-3 bg-black/65 backdrop-blur-[2px] overflow-y-auto">
+      <div class="hm-panel w-full max-w-md p-3.5 flex flex-col gap-2.5 my-auto">
+        <div class="flex items-start justify-between gap-2">
+          <div>
+            <h1 class="font-pixel text-[11px] text-amber-900 leading-snug">🍌 KURIR PISANG KEJU RAISA</h1>
+            <p class="text-base text-amber-800 leading-tight">Antar pesanan Acil Ida & Paman Satar ke Rumah 1 & 2! Awas mobil!</p>
+          </div>
+          <button id="btnShowQR" class="hm-btn hm-btn-blue px-2 py-1.5 text-[9px] font-pixel shrink-0">📱 QR</button>
+        </div>
+
+        <div class="flex items-center justify-between bg-amber-900/10 border-2 border-amber-900/25 rounded-lg px-3 py-1">
+          <span class="text-base font-bold text-amber-950">Status Room:</span>
+          <span id="onlineCountBadge" class="font-pixel text-[9px] px-2 py-1 rounded bg-emerald-700 text-white">0 / 15 PEMAIN</span>
+        </div>
+
+        <div class="grid grid-cols-2 gap-2">
+          <div>
+            <label class="block text-base font-bold text-amber-950 mb-0.5">No. WhatsApp *</label>
+            <input id="inputWA" type="tel" placeholder="08123456789" class="w-full px-2.5 py-1 rounded-lg bg-white border-2 border-amber-800 text-base text-slate-900 focus:outline-none focus:border-amber-500" />
+          </div>
+          <div>
+            <label class="block text-base font-bold text-amber-950 mb-0.5">Nickname *</label>
+            <input id="inputNick" type="text" maxlength="14" placeholder="Nama kamu..." class="w-full px-2.5 py-1 rounded-lg bg-white border-2 border-amber-800 text-base text-slate-900 focus:outline-none focus:border-amber-500" />
+          </div>
+        </div>
+
+        <!-- 30 Character Selector -->
+        <div class="bg-amber-900/10 border-2 border-amber-900/25 rounded-xl p-2">
+          <div class="flex items-center justify-between mb-1.5">
+            <span class="text-sm font-bold text-amber-950">Pilih Karakter (30):</span>
+            <div class="flex gap-1">
+              <button id="tabMale" class="px-2 py-0.5 rounded text-xs font-bold bg-amber-800 text-white">Pria (15)</button>
+              <button id="tabFemale" class="px-2 py-0.5 rounded text-xs font-bold bg-amber-200 text-amber-950">Wanita (15)</button>
+            </div>
+          </div>
+          <div class="flex items-center gap-2.5">
+            <div class="flex flex-col items-center justify-center bg-emerald-900/20 border-2 border-amber-800 rounded-lg p-1.5 w-20 shrink-0">
+              <canvas id="charPreviewCanvas" width="96" height="96" class="w-16 h-16"></canvas>
+              <span id="charPreviewName" class="text-xs font-bold text-amber-950 text-center leading-none mt-1">Karakter #1</span>
+            </div>
+            <div id="charGrid" class="grid grid-cols-5 gap-1 flex-1 max-h-28 overflow-y-auto retro-scroll pr-1"></div>
+          </div>
+        </div>
+
+        <label class="flex items-center gap-2 text-sm text-amber-950 cursor-pointer leading-tight">
+          <input id="chkBots" type="checkbox" class="w-4 h-4 accent-amber-700" />
+          <span>Tambah 3 Bot Kurir (Centang jika sedang tes sendirian)</span>
+        </label>
+
+        <div id="loginError" class="hidden text-center text-red-700 font-bold text-sm bg-red-100 border border-red-400 rounded-lg py-1 px-2"></div>
+
+        <button id="btnStartGame" class="hm-btn hm-btn-green w-full py-2.5 font-pixel text-[11px] tracking-wide">
+          ▶ MULAI MAIN (5 MENIT)
+        </button>
+      </div>
+    </div>
+
+    <!-- ==================== QR CODE MODAL ==================== -->
+    <div id="qrModal" class="hidden absolute inset-0 z-40 flex items-center justify-center p-4 bg-black/75">
+      <div class="hm-panel w-full max-w-xs p-5 flex flex-col items-center gap-3 text-center">
+        <h2 class="font-pixel text-xs text-amber-900">SCAN UNTUK BERMAIN</h2>
+        <p class="text-base text-amber-800 leading-tight">Arahkan kamera HP untuk masuk ke room Pisang Keju Raisa (Maks 15 pemain).</p>
+        <div id="qrCodeBox" class="bg-white p-3 rounded-xl border-2 border-amber-800 shadow-inner"></div>
+        <button id="btnCloseQR" class="hm-btn w-full py-2 font-pixel text-xs">TUTUP</button>
+      </div>
+    </div>
+
+    <!-- ==================== END-GAME / EXIT SCOREBOARD MODAL ==================== -->
+    <div id="scoreboardModal" class="hidden absolute inset-0 z-40 flex items-center justify-center p-3 bg-black/75 overflow-y-auto">
+      <div class="hm-panel w-full max-w-md p-4 flex flex-col gap-2.5 my-auto">
+        <div class="text-center">
+          <h2 id="endTitle" class="font-pixel text-xs text-amber-900">🏆 WAKTU HABIS!</h2>
+          <p class="text-base text-amber-800">Papan Peringkat Kurir Pisang Keju Raisa</p>
+        </div>
+
+        <!-- Top 1 - 10 List -->
+        <div class="bg-white/80 border-2 border-amber-800 rounded-xl overflow-hidden">
+          <div class="grid grid-cols-12 bg-amber-800 text-amber-50 px-3 py-1.5 text-sm font-bold">
+            <div class="col-span-2">#</div>
+            <div class="col-span-7">PEMAIN</div>
+            <div class="col-span-3 text-right">POIN</div>
+          </div>
+          <div id="scoreTop10List" class="max-h-52 overflow-y-auto retro-scroll divide-y divide-amber-900/15"></div>
+        </div>
+
+        <!-- Row 11: Pinned Local Player Rank -->
+        <div class="bg-amber-300/85 border-2 border-amber-900 rounded-xl px-3 py-2 shadow-inner">
+          <div class="text-[10px] font-pixel text-amber-950 mb-1">PERINGKAT KAMU (BARIS 11):</div>
+          <div id="scoreMyRankRow" class="grid grid-cols-12 items-center text-base font-bold text-amber-950">
+            <div class="col-span-2 font-pixel text-[10px]">#1</div>
+            <div class="col-span-7 truncate">Kamu</div>
+            <div class="col-span-3 text-right font-pixel text-[10px]">0 PTS</div>
+          </div>
+        </div>
+
+        <div id="sheetSyncStatus" class="text-center text-xs text-amber-900/80"></div>
+
+        <div class="grid grid-cols-2 gap-2">
+          <button id="btnPlayAgain" class="hm-btn hm-btn-green py-2.5 font-pixel text-[10px]">MAIN LAGI</button>
+          <button id="btnBackMenu" class="hm-btn py-2.5 font-pixel text-[10px]">MENU UTAMA</button>
+        </div>
+      </div>
+    </div>
+
+  </div><!-- /#appViewport -->
+
+  <!-- ==================== GAME SCRIPT ==================== -->
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+    import { getAuth, signInAnonymously, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+    import { getFirestore, doc, setDoc, deleteDoc, addDoc, onSnapshot, collection } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+    // =========================================================================
+    // 1. KONFIGURASI GAME, GOOGLE SHEETS WEBHOOK & FIREBASE MULTIPLAYER
+    // =========================================================================
+    const GOOGLE_SHEET_WEBHOOK_URL = "https://script.google.com/macros/s/AKfycbz2gCQMBL3VEYc_YAPM8JOvpREoYN68b-jotUKYJywV-XOtmNwkfN4yXsXOa3aSAkon/exec"; // <-- TEMPEL URL WEB APP (.../exec) DI DALAM TANDA KUTIP INI
+    const CUSTOM_FIREBASE_CONFIG = {
+      apiKey: "AIzaSyBBaFNoa8wcore0fwAqoORrmz44jgqYg3Y",
+      authDomain: "d-trial-game-pisang-keju.firebaseapp.com",
+      projectId: "d-trial-game-pisang-keju",
+      storageBucket: "d-trial-game-pisang-keju.firebasestorage.app",
+      messagingSenderId: "753412286524",
+      appId: "1:753412286524:web:7e30d17f44fc86737bbb39",
+      measurementId: "G-MH7QDT7J84"
+    };
+    const WORLD_W = 1920;
+    const WORLD_H = 1080;
+    const MAX_PLAYERS = 15;
+    const GAME_DURATION_SEC = 300; // 5 menit per individu
+    const POINTS_PER_SNACK = 10;
+    const PUSH_COOLDOWN_MS = 2500;
+    const STUN_PUSH_MS = 1100;
+    const STUN_CAR_MS = 1600;
+    const APP_ID = typeof __app_id !== 'undefined' ? __app_id : 'pisang-keju-raisa-v2';
+
+    // =========================================================================
+    // 2. AUDIO ENGINE (EFEK SUARA + BACKSOUND MUSIK DESA HARVEST MOON)
+    // =========================================================================
+    let audioCtx = null;
+    let soundMuted = false;
+    let musicMuted = false;
+    let bgmTimer = null;
+    let bgmStep = 0;
+
+    function initAudio() {
+      try {
+        if (!audioCtx) {
+          const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+          if (AudioContextClass) audioCtx = new AudioContextClass();
+        }
+        if (audioCtx && audioCtx.state === 'suspended') {
+          audioCtx.resume();
+        }
+      } catch (e) {}
+    }
+
+    function playTone(freq, dur, type = 'triangle', vol = 0.08, delay = 0) {
+      if (!audioCtx) return;
+      try {
+        const t = audioCtx.currentTime + delay;
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = type;
+        osc.frequency.setValueAtTime(freq, t);
+        gain.gain.setValueAtTime(0.0001, t);
+        gain.gain.exponentialRampToValueAtTime(vol, t + 0.015);
+        gain.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start(t);
+        osc.stop(t + dur + 0.02);
+      } catch (e) {}
+    }
+
+    function playSFX(type) {
+      if (soundMuted) return;
+      initAudio();
+      if (!audioCtx) return;
+      if (type === 'pickup') {
+        playTone(523.25, 0.09, 'triangle', 0.11, 0);
+        playTone(659.25, 0.11, 'triangle', 0.11, 0.07);
+      } else if (type === 'deliver') {
+        playTone(523.25, 0.09, 'square', 0.07, 0);
+        playTone(659.25, 0.09, 'square', 0.07, 0.08);
+        playTone(783.99, 0.12, 'square', 0.08, 0.16);
+        playTone(1046.5, 0.22, 'triangle', 0.11, 0.25);
+      } else if (type === 'drop') {
+        playTone(340, 0.09, 'triangle', 0.08, 0);
+        playTone(260, 0.11, 'triangle', 0.07, 0.07);
+      } else if (type === 'push') {
+        playTone(180, 0.1, 'sawtooth', 0.09, 0);
+        playTone(110, 0.12, 'square', 0.08, 0.05);
+      } else if (type === 'carHit') {
+        playTone(220, 0.12, 'sawtooth', 0.12, 0);
+        playTone(165, 0.18, 'sawtooth', 0.12, 0.08);
+        playTone(95, 0.26, 'square', 0.11, 0.18);
+      } else if (type === 'chat') {
+        playTone(740, 0.07, 'sine', 0.06, 0);
+      }
+    }
+
+    // Melodi desa ceria bergaya Harvest Moon
+    const BGM_MELODY = [
+      392.00, 440.00, 493.88, 523.25, 659.25, 587.33, 523.25, 440.00,
+      392.00, 329.63, 392.00, 440.00, 523.25, 493.88, 440.00, 392.00,
+      523.25, 587.33, 659.25, 783.99, 659.25, 587.33, 523.25, 493.88,
+      440.00, 493.88, 523.25, 440.00, 392.00, 0, 392.00, 0
+    ];
+    const BGM_BASS = [
+      196.00, 0, 246.94, 0, 261.63, 0, 220.00, 0,
+      196.00, 0, 164.81, 0, 174.61, 0, 196.00, 0
+    ];
+
+    function startBGM() {
+      stopBGM();
+      initAudio();
+      bgmTimer = setInterval(() => {
+        if (!gameRunning || musicMuted || !audioCtx) return;
+        const note = BGM_MELODY[bgmStep % BGM_MELODY.length];
+        const bass = BGM_BASS[bgmStep % BGM_BASS.length];
+        if (note > 0) playTone(note, 0.26, 'triangle', 0.042, 0);
+        if (bass > 0) playTone(bass, 0.34, 'sine', 0.036, 0);
+        bgmStep++;
+      }, 310);
+    }
+
+    function stopBGM() {
+      if (bgmTimer) {
+        clearInterval(bgmTimer);
+        bgmTimer = null;
+      }
+    }
+
+    function updateMusicButtonUI() {
+      const btn = document.getElementById('btnToggleMusic');
+      if (!btn) return;
+      btn.textContent = musicMuted ? '🔇 Musik' : '🔊 Musik';
+    }
+
+    // =========================================================================
+    // 3. 30 KARAKTER PIXEL-ART (15 PRIA & 15 WANITA)
+    // =========================================================================
+    const MALE_NAMES = [
+      'Amat', 'Udin', 'Budi', 'Rizal', 'Hendra',
+      'Fajar', 'Dimas', 'Rendi', 'Arif', 'Taufik',
+      'Galih', 'Bayu', 'Ilham', 'Agus', 'Wahyu'
+    ];
+    const FEMALE_NAMES = [
+      'Raisa', 'Siti', 'Putri', 'Dewi', 'Nadia',
+      'Ayu', 'Wulan', 'Fitri', 'Lina', 'Maya',
+      'Tari', 'Rina', 'Intan', 'Bella', 'Nisa'
+    ];
+    const SKINS = ['#f6d5b0', '#eac096', '#dca87a', '#c68e5e', '#f1c6a0'];
+    const HAIRS = ['#1c1917', '#3f2a1d', '#5c3a21', '#1e293b', '#4a2c2a'];
+    const SHIRTS_M = [
+      '#2563eb', '#16a34a', '#dc2626', '#d97706', '#0d9488',
+      '#4f46e5', '#0284c7', '#059669', '#ea580c', '#334155',
+      '#7c3aed', '#b91c1c', '#15803d', '#0369a1', '#b45309'
+    ];
+    const SHIRTS_F = [
+      '#ec4899', '#a855f7', '#f43f5e', '#14b8a6', '#f59e0b',
+      '#3b82f6', '#22c55e', '#e11d48', '#8b5cf6', '#06b6d4',
+      '#fb7185', '#10b981', '#eab308', '#6366f1', '#d946ef'
+    ];
+    const PANTS = ['#1e293b', '#334155', '#3f2a1d', '#1e3a8a', '#374151'];
+
+    const CHARACTERS = [];
+    for (let i = 0; i < 15; i++) {
+      CHARACTERS.push({
+        id: i,
+        name: MALE_NAMES[i],
+        gender: 'M',
+        skin: SKINS[i % SKINS.length],
+        hair: HAIRS[i % HAIRS.length],
+        shirt: SHIRTS_M[i],
+        pants: PANTS[i % PANTS.length],
+        hat: i % 3 === 0 ? 'peci' : (i % 3 === 1 ? 'cap' : null),
+        hatColor: i % 3 === 0 ? '#111827' : SHIRTS_M[(i + 4) % 15],
+        hijab: false
+      });
+    }
+    for (let i = 0; i < 15; i++) {
+      CHARACTERS.push({
+        id: 15 + i,
+        name: FEMALE_NAMES[i],
+        gender: 'F',
+        skin: SKINS[(i + 1) % SKINS.length],
+        hair: HAIRS[(i + 2) % HAIRS.length],
+        shirt: SHIRTS_F[i],
+        pants: PANTS[(i + 2) % PANTS.length],
+        hat: null,
+        hatColor: SHIRTS_F[(i + 5) % 15],
+        hijab: i % 2 === 0
+      });
+    }
+
+    // =========================================================================
+    // 4. DATA MAP DESA, NPC (ACIL IDA & PAMAN SATAR), DROP ZONE & COLLIDERS
+    // =========================================================================
+    const NPCS = [
+      {
+        name: 'Acil Ida',
+        x: 1300,
+        y: 345,
+        char: {
+          skin: '#eac096',
+          shirt: '#db2777',
+          pants: '#1e293b',
+          hijab: true,
+          hatColor: '#f472b6',
+          apron: true
+        }
+      },
+      {
+        name: 'Paman Satar',
+        x: 1505,
+        y: 335,
+        char: {
+          skin: '#dca87a',
+          hair: '#1c1917',
+          shirt: '#15803d',
+          pants: '#1e293b',
+          hat: 'peci',
+          hatColor: '#111827',
+          apron: true
+        }
+      }
+    ];
+
+    const npcSpeech = {
+      ida: 'Pisang Keju hangat!',
+      satar: 'Ayo cepat antar!'
+    };
+
+    const DROP_ZONES = [
+      { id: 'rumah1', name: 'Rumah 1', x: 560, y: 308, r: 38 },
+      { id: 'rumah2', name: 'Rumah 2', x: 495, y: 782, r: 36 }
+    ];
+
+    const SNACK_SPAWN_POINTS = [
+      { x: 1130, y: 355, label: 'Kiri Kedai' },
+      { x: 1405, y: 505, label: 'Depan Kedai' },
+      { x: 1685, y: 355, label: 'Kanan Kedai' }
+    ];
+
+    const COLLIDERS = [
+      { x: 280, y: 45, w: 420, h: 225 },    // Rumah 1
+      { x: 245, y: 375, w: 445, h: 270 },   // Masjid Su'ada
+      { x: 300, y: 815, w: 390, h: 210 },   // Rumah 2 (beri ruang depan pintu)
+      { x: 1175, y: 185, w: 465, h: 285 },  // Kedai Pisang Keju Raisa
+      { x: 1170, y: 695, w: 495, h: 305 },  // Kafe Outdoor
+      { x: 130, y: 0, w: 50, h: 322 },      // Kanal kiri atas
+      { x: 130, y: 410, w: 50, h: 300 },    // Kanal kiri bawah
+      { x: 0, y: 710, w: 444, h: 48 },      // Kanal bawah kiri jembatan
+      { x: 546, y: 710, w: 286, h: 48 }     // Kanal bawah kanan jembatan
+    ];
+
+    const TREES = [
+      { x: 75, y: 120, r: 44, type: 'round' },
+      { x: 75, y: 245, r: 36, type: 'palm' },
+      { x: 75, y: 520, r: 42, type: 'round' },
+      { x: 90, y: 865, r: 40, type: 'palm' },
+      { x: 1785, y: 140, r: 46, type: 'round' },
+      { x: 1810, y: 315, r: 42, type: 'palm' },
+      { x: 1790, y: 560, r: 48, type: 'round' },
+      { x: 1805, y: 830, r: 44, type: 'palm' },
+      { x: 1185, y: 95, r: 40, type: 'round' },
+      { x: 1385, y: 88, r: 38, type: 'palm' },
+      { x: 765, y: 145, r: 34, type: 'palm' }
+    ];
+
+    // =========================================================================
+    // 5. STATE GAME & REFERENSI DOM
+    // =========================================================================
+    const viewportEl = document.getElementById('appViewport');
+    const canvas = document.getElementById('gameCanvas');
+    const ctx = canvas.getContext('2d');
+
+    let gameRunning = false;
+    let animClock = 0;
+    let lastTime = performance.now();
+    let screenShake = 0;
+    let remainingSec = GAME_DURATION_SEC;
+    let timerInterval = null;
+    let selectedGenderTab = 'M';
+    let selectedCharId = 0;
+
+    const localPlayer = {
+      id: 'p_' + Math.random().toString(36).slice(2, 10),
+      wa: '',
+      nick: 'Kurir',
+      charId: 0,
+      x: 1135,
+      y: 550,
+      dir: 'down',
+      walkFrame: 0,
+      moving: false,
+      carrying: false,
+      score: 0,
+      delivered: 0,
+      lastPushAt: 0,
+      stunUntil: 0,
+      knockedDownUntil: 0,
+      vx: 0,
+      vy: 0
+    };
+
+    const remotePlayers = new Map();
+    const globalScores = new Map();
+    let snacks = [];
+    let bots = [];
+    let cars = [];
+    let chatHistory = [];
+    const floatingTexts = [];
+    const particles = [];
+    const keys = {};
+    const joy = { active: false, dx: 0, dy: 0 };
+
+    // =========================================================================
+    // 6. FIREBASE REALTIME MULTIPLAYER (TERHUBUNG KE PROJECT FIREBASE KAMU)
+    // =========================================================================
+    let fbReady = false;
+    let db = null;
+    let auth = null;
+    let lastCloudSync = 0;
+    let lastHandledPushTs = Date.now();
+
+    async function initFirebase() {
+      try {
+        let cfg = null;
+        if (CUSTOM_FIREBASE_CONFIG && CUSTOM_FIREBASE_CONFIG.apiKey) {
+          cfg = CUSTOM_FIREBASE_CONFIG;
+        } else if (typeof __firebase_config !== 'undefined' && __firebase_config) {
+          cfg = typeof __firebase_config === 'string' ? JSON.parse(__firebase_config) : __firebase_config;
+        }
+        if (!cfg) {
+          updateOnlineBadge();
+          return;
+        }
+        const app = initializeApp(cfg);
+        auth = getAuth(app);
+        db = getFirestore(app);
+        if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+          await signInWithCustomToken(auth, __initial_auth_token);
+        } else {
+          await signInAnonymously(auth);
+        }
+        fbReady = true;
+
+        // Sinkronisasi posisi & status pemain lain secara real-time
+        onSnapshot(collection(db, 'artifacts', APP_ID, 'public', 'data', 'players'), (snap) => {
+          const now = Date.now();
+          const activeIds = new Set();
+          snap.forEach((d) => {
+            const data = d.data();
+            if (d.id !== localPlayer.id && now - (data.updatedAt || 0) < 25000) {
+              activeIds.add(d.id);
+              const prev = remotePlayers.get(d.id);
+              remotePlayers.set(d.id, {
+                id: d.id,
+                ...data,
+                renderX: prev ? prev.renderX : (data.x || 1135),
+                renderY: prev ? prev.renderY : (data.y || 550),
+                walkFrame: prev ? prev.walkFrame : 0,
+                moving: false
+              });
+            }
+          });
+          for (const key of Array.from(remotePlayers.keys())) {
+            if (!activeIds.has(key)) remotePlayers.delete(key);
+          }
+          updateOnlineBadge();
+        });
+
+        // Sinkronisasi bungkusan Pisang Keju bersama (rebutan antar pemain asli)
+        onSnapshot(collection(db, 'artifacts', APP_ID, 'public', 'data', 'snacks'), (snap) => {
+          const shared = [];
+          snap.forEach((d) => {
+            const data = d.data();
+            shared.push({ id: d.id, x: data.x, y: data.y, createdAt: data.createdAt || 0 });
+          });
+          snacks = shared;
+        });
+
+        // Dengarkan dorongan (Tombol B) dari pemain lain ke pemain lokal
+        onSnapshot(doc(db, 'artifacts', APP_ID, 'public', 'data', 'pushes', localPlayer.id), (d) => {
+          if (!gameRunning || !d.exists()) return;
+          const data = d.data();
+          if (!data || !data.ts || data.ts <= lastHandledPushTs || Date.now() - data.ts > 6000) return;
+          lastHandledPushTs = data.ts;
+
+          const now = Date.now();
+          localPlayer.vx = data.vx || 0;
+          localPlayer.vy = data.vy || 0;
+          localPlayer.stunUntil = now + STUN_PUSH_MS;
+          localPlayer.knockedDownUntil = now + STUN_PUSH_MS;
+          screenShake = 10;
+          playSFX('push');
+          addFloatingText(localPlayer.x, localPlayer.y - 34, 'DIDORONG! 💥', '#fb923c');
+          spawnBurst(localPlayer.x, localPlayer.y, '#fdba74', 10);
+
+          if (localPlayer.carrying) {
+            localPlayer.carrying = false;
+            dropSnackAt(localPlayer.x + Math.sign(localPlayer.vx || 1) * 28, localPlayer.y);
+            updateCarryUI();
+            showToast(`💥 Kamu didorong ${data.fromNick || 'pemain lain'}! Snack jatuh!`);
+          } else {
+            showToast(`💥 Kamu didorong oleh ${data.fromNick || 'pemain lain'}!`);
+          }
+          syncLocalPlayerToCloud(true);
+        });
+
+        onSnapshot(collection(db, 'artifacts', APP_ID, 'public', 'data', 'scores'), (snap) => {
+          globalScores.clear();
+          snap.forEach((d) => globalScores.set(d.id, d.data()));
+          updateTop3HUD();
+        });
+
+        onSnapshot(collection(db, 'artifacts', APP_ID, 'public', 'data', 'chat'), (snap) => {
+          const list = [];
+          snap.forEach((d) => list.push(d.data()));
+          list.sort((a, b) => (a.ts || 0) - (b.ts || 0));
+          chatHistory = list.slice(-30);
+          renderChatMessages();
+        });
+
+        updateOnlineBadge();
+      } catch (err) {
+        console.warn('Firebase init error:', err);
+        fbReady = false;
+        updateOnlineBadge();
+      }
+    }
+
+    function updateOnlineBadge() {
+      const el = document.getElementById('onlineCountBadge');
+      if (!el) return;
+      const count = remotePlayers.size + (gameRunning ? 1 : 0);
+      el.textContent = fbReady
+        ? `🟢 ${count} / ${MAX_PLAYERS} ONLINE`
+        : `⚪ ${count} / ${MAX_PLAYERS} OFFLINE`;
+    }
+
+    function syncLocalPlayerToCloud(force = false) {
+      if (!fbReady || !db) return;
+      const now = Date.now();
+      if (!force && now - lastCloudSync < 120) return;
+      lastCloudSync = now;
+      setDoc(doc(db, 'artifacts', APP_ID, 'public', 'data', 'players', localPlayer.id), {
+        nick: localPlayer.nick,
+        charId: localPlayer.charId,
+        x: Math.round(localPlayer.x),
+        y: Math.round(localPlayer.y),
+        dir: localPlayer.dir,
+        carrying: localPlayer.carrying,
+        knockedDown: now < localPlayer.knockedDownUntil,
+        score: localPlayer.score,
+        updatedAt: now
+      }).catch(() => {});
+    }
+
+    function removeLocalPlayerFromCloud() {
+      if (!fbReady || !db) return;
+      deleteDoc(doc(db, 'artifacts', APP_ID, 'public', 'data', 'players', localPlayer.id)).catch(() => {});
+    }
+
+    function syncScoreToCloud() {
+      if (!fbReady || !db) return;
+      setDoc(doc(db, 'artifacts', APP_ID, 'public', 'data', 'scores', localPlayer.id), {
+        nick: localPlayer.nick,
+        score: localPlayer.score,
+        updatedAt: Date.now()
+      }).catch(() => {});
+    }
+
+    // =========================================================================
+    // 7. INTEGRASI GOOGLE SHEETS WEBHOOK (STABIL TANPA CORS PREFLIGHT)
+    // =========================================================================
+    function saveLocalRecord(payload) {
+      try {
+        const key = 'pkr_player_records';
+        const list = JSON.parse(localStorage.getItem(key) || '[]');
+        list.push(payload);
+        localStorage.setItem(key, JSON.stringify(list.slice(-100)));
+      } catch (e) {}
+    }
+
+    async function sendToGoogleSheet(payload) {
+      saveLocalRecord(payload);
+      if (!GOOGLE_SHEET_WEBHOOK_URL || !GOOGLE_SHEET_WEBHOOK_URL.startsWith('http')) return false;
+      const bodyStr = JSON.stringify(payload);
+      try {
+        // Menggunakan text/plain agar menjadi Simple Request (tidak diblokir CORS preflight Apps Script)
+        await fetch(GOOGLE_SHEET_WEBHOOK_URL, {
+          method: 'POST',
+          mode: 'no-cors',
+          keepalive: true,
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: bodyStr
+        });
+        return true;
+      } catch (err) {
+        console.warn('Gagal kirim ke Google Sheet:', err);
+        return false;
+      }
+    }
+
+    function sendToGoogleSheetBeacon(payload) {
+      saveLocalRecord(payload);
+      if (!GOOGLE_SHEET_WEBHOOK_URL || !GOOGLE_SHEET_WEBHOOK_URL.startsWith('http')) return;
+      try {
+        const blob = new Blob([JSON.stringify(payload)], { type: 'text/plain;charset=utf-8' });
+        if (navigator.sendBeacon) {
+          navigator.sendBeacon(GOOGLE_SHEET_WEBHOOK_URL, blob);
+        }
+      } catch (err) {}
+    }
+
+    // =========================================================================
+    // 8. SISTEM MOBIL LALU LALANG 2 LAJUR (LAMBAT & MUDAH DIHINDARI)
+    // =========================================================================
+    const CAR_COLORS = ['#dc2626', '#2563eb', '#f59e0b', '#10b981', '#e2e8f0', '#7c3aed'];
+
+    function createCar(lane, startY) {
+      // lane 0 = lajur kiri (ke atas), lane 1 = lajur kanan (ke bawah)
+      const isUp = lane === 0;
+      const types = ['sedan', 'suv', 'pickup'];
+      return {
+        lane,
+        dir: isUp ? -1 : 1,
+        x: isUp ? 912 : 1004,
+        y: startY,
+        w: 44,
+        h: 78,
+        speed: 145 + Math.random() * 45,
+        color: CAR_COLORS[Math.floor(Math.random() * CAR_COLORS.length)],
+        type: types[Math.floor(Math.random() * types.length)]
+      };
+    }
+
+    function spawnInitialCars() {
+      cars = [
+        createCar(0, 960),
+        createCar(0, 380),
+        createCar(1, 140),
+        createCar(1, 720)
+      ];
+    }
+
+    function updateCars(dt) {
+      for (const car of cars) {
+        car.y += car.dir * car.speed * dt;
+        if (car.dir < 0 && car.y < -120) {
+          car.y = WORLD_H + 140 + Math.random() * 180;
+          car.color = CAR_COLORS[Math.floor(Math.random() * CAR_COLORS.length)];
+        } else if (car.dir > 0 && car.y > WORLD_H + 120) {
+          car.y = -140 - Math.random() * 180;
+          car.color = CAR_COLORS[Math.floor(Math.random() * CAR_COLORS.length)];
+        }
+
+        if (!gameRunning) continue;
+        const now = Date.now();
+
+        // Tabrakan dengan pemain lokal
+        if (now >= localPlayer.stunUntil) {
+          if (Math.abs(localPlayer.x - car.x) < car.w * 0.56 && Math.abs(localPlayer.y - car.y) < car.h * 0.54) {
+            hitEntityByCar(localPlayer, car, true);
+          }
+        }
+        // Tabrakan dengan bot
+        for (const bot of bots) {
+          if (now >= bot.stunUntil) {
+            if (Math.abs(bot.x - car.x) < car.w * 0.54 && Math.abs(bot.y - car.y) < car.h * 0.52) {
+              hitEntityByCar(bot, car, false);
+            }
+          }
+        }
+      }
+    }
+
+    function hitEntityByCar(entity, car, isLocal) {
+      const now = Date.now();
+      entity.stunUntil = now + STUN_CAR_MS;
+      entity.knockedDownUntil = now + STUN_CAR_MS;
+      const side = entity.x < 958 ? -1 : 1;
+      entity.vx = side * 240;
+      entity.vy = car.dir * 80;
+
+      if (entity.carrying) {
+        entity.carrying = false;
+        dropSnackAt(entity.x + side * 34, entity.y);
+        if (isLocal) {
+          updateCarryUI();
+          showToast('💥 TERTABRAK MOBIL! Bungkusan Pisang Keju terlepas!');
+        }
+      } else if (isLocal) {
+        showToast('💥 TERTABRAK MOBIL! Hati-hati saat menyeberang!');
+      }
+
+      if (isLocal) {
+        screenShake = 14;
+        playSFX('carHit');
+        addFloatingText(entity.x, entity.y - 36, 'BRAAK! 🚗', '#f87171');
+        spawnBurst(entity.x, entity.y, '#fca5a5', 12);
+      }
+    }
+
+    // =========================================================================
+    // 9. SNACK SPAWN & BOT KURIR DEMO
+    // =========================================================================
+    function isSnackSpawnerHost() {
+      if (!fbReady || remotePlayers.size === 0) return true;
+      let minId = localPlayer.id;
+      for (const id of remotePlayers.keys()) {
+        if (id < minId) minId = id;
+      }
+      return minId === localPlayer.id;
+    }
+
+    function ensureSnacksSpawned() {
+      if (!isSnackSpawnerHost()) return;
+      const maxGroundSnacks = 5;
+      if (snacks.length >= maxGroundSnacks) return;
+      const available = SNACK_SPAWN_POINTS.filter(pt =>
+        !snacks.some(s => Math.hypot(s.x - pt.x, s.y - pt.y) < 55)
+      );
+      if (available.length === 0) return;
+      const pick = available[Math.floor(Math.random() * available.length)];
+      const newSnack = {
+        id: 'sn_' + Math.random().toString(36).slice(2, 8),
+        x: Math.round(pick.x + (Math.random() * 18 - 9)),
+        y: Math.round(pick.y + (Math.random() * 18 - 9)),
+        createdAt: Date.now()
+      };
+      if (fbReady && db) {
+        setDoc(doc(db, 'artifacts', APP_ID, 'public', 'data', 'snacks', newSnack.id), newSnack).catch(() => {});
+      } else {
+        snacks.push(newSnack);
+      }
+      npcSpeech.ida = `Snack baru di ${pick.label}!`;
+    }
+
+    function dropSnackAt(x, y) {
+      const clampedX = Math.round(Math.max(120, Math.min(WORLD_W - 120, x)));
+      const clampedY = Math.round(Math.max(80, Math.min(WORLD_H - 80, y)));
+      const dropped = {
+        id: 'sn_' + Math.random().toString(36).slice(2, 8),
+        x: clampedX,
+        y: clampedY,
+        createdAt: Date.now()
+      };
+      if (fbReady && db) {
+        setDoc(doc(db, 'artifacts', APP_ID, 'public', 'data', 'snacks', dropped.id), dropped).catch(() => {});
+      } else {
+        snacks.push(dropped);
+      }
+    }
+
+    function removeSnackById(snackId) {
+      const idx = snacks.findIndex(s => s.id === snackId);
+      if (idx >= 0) snacks.splice(idx, 1);
+      if (fbReady && db && snackId) {
+        deleteDoc(doc(db, 'artifacts', APP_ID, 'public', 'data', 'snacks', snackId)).catch(() => {});
+      }
+    }
+
+    function spawnDemoBots() {
+      const botProfiles = [
+        { nick: 'UdinKurir', charId: 2, x: 1220, y: 570 },
+        { nick: 'SitiCepat', charId: 17, x: 1320, y: 610 },
+        { nick: 'IwanNgebut', charId: 7, x: 1150, y: 620 }
+      ];
+      bots = botProfiles.map((b, i) => ({
+        id: 'bot_' + i,
+        nick: b.nick,
+        charId: b.charId,
+        x: b.x,
+        y: b.y,
+        dir: 'down',
+        walkFrame: 0,
+        moving: false,
+        carrying: false,
+        score: 0,
+        targetHouse: i % 2,
+        stunUntil: 0,
+        knockedDownUntil: 0,
+        vx: 0,
+        vy: 0
+      }));
+    }
+
+    function updateBots(dt) {
+      const now = Date.now();
+      const botSpeed = 96;
+
+      for (const bot of bots) {
+        if (Math.abs(bot.vx) > 2 || Math.abs(bot.vy) > 2) {
+          moveWithCollision(bot, bot.vx * dt, bot.vy * dt);
+          bot.vx *= Math.pow(0.06, dt);
+          bot.vy *= Math.pow(0.06, dt);
+        }
+
+        if (now < bot.stunUntil) {
+          bot.moving = false;
+          continue;
+        }
+
+        let tx = 1395, ty = 520;
+        if (bot.carrying) {
+          const dz = DROP_ZONES[bot.targetHouse];
+          if (bot.x > 840 && dz.id === 'rumah2' && bot.y < 760) {
+            tx = 495; ty = 740;
+          } else {
+            tx = dz.x; ty = dz.y;
+          }
+          if (Math.hypot(bot.x - dz.x, bot.y - dz.y) < dz.r + 14) {
+            bot.carrying = false;
+            bot.score += POINTS_PER_SNACK;
+            bot.targetHouse = (bot.targetHouse + 1) % 2;
+            addFloatingText(bot.x, bot.y - 30, `+${POINTS_PER_SNACK}`, '#4ade80');
+            spawnBurst(bot.x, bot.y - 10, '#fde047', 10);
+            updateTop3HUD();
+            continue;
+          }
+        } else {
+          let nearest = null;
+          let bestD = Infinity;
+          for (const s of snacks) {
+            const d = Math.hypot(s.x - bot.x, s.y - bot.y);
+            if (d < bestD) { bestD = d; nearest = s; }
+          }
+          if (nearest) {
+            tx = nearest.x; ty = nearest.y;
+            if (bestD < 34) {
+              removeSnackById(nearest.id);
+              bot.carrying = true;
+              bot.targetHouse = Math.random() < 0.5 ? 0 : 1;
+              continue;
+            }
+          }
+        }
+
+        const dx = tx - bot.x;
+        const dy = ty - bot.y;
+        const dist = Math.hypot(dx, dy);
+        if (dist > 6) {
+          const mx = (dx / dist) * botSpeed * dt;
+          const my = (dy / dist) * botSpeed * dt;
+          moveWithCollision(bot, mx, my);
+          bot.moving = true;
+          bot.walkFrame += dt * 6.5;
+          if (Math.random() < 0.14) spawnDust(bot.x, bot.y + 12);
+          if (Math.abs(dx) > Math.abs(dy)) bot.dir = dx > 0 ? 'right' : 'left';
+          else bot.dir = dy > 0 ? 'down' : 'up';
+        } else {
+          bot.moving = false;
+        }
+      }
+    }
+
+    // =========================================================================
+    // 10. FISIKA, COLLISION, & AKSI TOMBOL A / B
+    // =========================================================================
+    function hitsCollider(x, y, radius = 15) {
+      if (x < 96 || x > WORLD_W - 96 || y < 50 || y > WORLD_H - 50) return true;
+      for (const c of COLLIDERS) {
+        if (x + radius > c.x && x - radius < c.x + c.w && y + radius > c.y && y - radius < c.y + c.h) {
+          return true;
+        }
+      }
+      return false;
+    }
+
+    function moveWithCollision(ent, dx, dy) {
+      if (!hitsCollider(ent.x + dx, ent.y)) ent.x += dx;
+      if (!hitsCollider(ent.x, ent.y + dy)) ent.y += dy;
+    }
+
+    function handleButtonA() {
+      if (!gameRunning || Date.now() < localPlayer.stunUntil) return;
+
+      if (localPlayer.carrying) {
+        for (const dz of DROP_ZONES) {
+          if (Math.hypot(localPlayer.x - dz.x, localPlayer.y - dz.y) <= dz.r + 24) {
+            localPlayer.carrying = false;
+            localPlayer.score += POINTS_PER_SNACK;
+            localPlayer.delivered += 1;
+            document.getElementById('hudMyScore').textContent = localPlayer.score;
+            updateCarryUI();
+            playSFX('deliver');
+            addFloatingText(localPlayer.x, localPlayer.y - 36, `+${POINTS_PER_SNACK} POIN! 🍌`, '#facc15');
+            spawnBurst(localPlayer.x, localPlayer.y - 12, '#fde047', 16);
+            showToast(`✅ Pesanan diterima di ${dz.name}! +${POINTS_PER_SNACK} Poin`);
+            updateTop3HUD();
+            syncScoreToCloud();
+            syncLocalPlayerToCloud(true);
+            return;
+          }
+        }
+        localPlayer.carrying = false;
+        dropSnackAt(localPlayer.x, localPlayer.y + 16);
+        updateCarryUI();
+        playSFX('drop');
+        showToast('📦 Bungkusan Pisang Keju dilepas.');
+        syncLocalPlayerToCloud(true);
+      } else {
+        let nearestIdx = -1;
+        let bestDist = 56;
+        snacks.forEach((s, idx) => {
+          const d = Math.hypot(s.x - localPlayer.x, s.y - localPlayer.y);
+          if (d < bestDist) { bestDist = d; nearestIdx = idx; }
+        });
+        if (nearestIdx >= 0) {
+          const picked = snacks[nearestIdx];
+          removeSnackById(picked.id);
+          localPlayer.carrying = true;
+          updateCarryUI();
+          playSFX('pickup');
+          addFloatingText(localPlayer.x, localPlayer.y - 32, 'AMBIL! 🍌', '#4ade80');
+          showToast('🍌 Bawa Pisang Keju ke Rumah 1 atau Rumah 2!');
+          syncLocalPlayerToCloud(true);
+        } else {
+          showToast('Dekati bungkusan Pisang Keju di 3 penjuru kedai!');
+        }
+      }
+    }
+
+    function handleButtonB() {
+      if (!gameRunning || Date.now() < localPlayer.stunUntil) return;
+      const now = Date.now();
+      if (now - localPlayer.lastPushAt < PUSH_COOLDOWN_MS) return;
+
+      localPlayer.lastPushAt = now;
+      playSFX('push');
+      let pushedSomeone = false;
+
+      // Dorong pemain asli (real-time via Firestore)
+      if (fbReady && db) {
+        for (const rp of remotePlayers.values()) {
+          const rx = rp.renderX !== undefined ? rp.renderX : rp.x;
+          const ry = rp.renderY !== undefined ? rp.renderY : rp.y;
+          const d = Math.hypot(rx - localPlayer.x, ry - localPlayer.y);
+          if (d < 78) {
+            pushedSomeone = true;
+            const ang = Math.atan2(ry - localPlayer.y, rx - localPlayer.x);
+            setDoc(doc(db, 'artifacts', APP_ID, 'public', 'data', 'pushes', rp.id), {
+              fromId: localPlayer.id,
+              fromNick: localPlayer.nick,
+              vx: Math.round(Math.cos(ang) * 260),
+              vy: Math.round(Math.sin(ang) * 260),
+              ts: now
+            }).catch(() => {});
+            addFloatingText(rx, ry - 34, 'DORONG! 💥', '#fb923c');
+            spawnBurst(rx, ry, '#fdba74', 10);
+            showToast(`💥 Kamu mendorong ${rp.nick}!`);
+          }
+        }
+      }
+
+      // Dorong bot jika aktif
+      for (const bot of bots) {
+        const d = Math.hypot(bot.x - localPlayer.x, bot.y - localPlayer.y);
+        if (d < 72) {
+          pushedSomeone = true;
+          const ang = Math.atan2(bot.y - localPlayer.y, bot.x - localPlayer.x);
+          bot.vx = Math.cos(ang) * 260;
+          bot.vy = Math.sin(ang) * 260;
+          bot.stunUntil = now + STUN_PUSH_MS;
+          bot.knockedDownUntil = now + STUN_PUSH_MS;
+          if (bot.carrying) {
+            bot.carrying = false;
+            dropSnackAt(bot.x + Math.cos(ang) * 26, bot.y + Math.sin(ang) * 26);
+            addFloatingText(bot.x, bot.y - 34, 'JATUH! 🍌', '#fb923c');
+            spawnBurst(bot.x, bot.y, '#fdba74', 10);
+            showToast(`💥 Kamu mendorong ${bot.nick}! Snack-nya jatuh!`);
+          } else {
+            addFloatingText(bot.x, bot.y - 30, 'DUK!', '#fb923c');
+            spawnBurst(bot.x, bot.y, '#e2e8f0', 7);
+          }
+        }
+      }
+
+      if (!pushedSomeone) {
+        addFloatingText(localPlayer.x, localPlayer.y - 28, 'DORONG!', '#fb923c');
+      }
+    }
+
+    function updateCarryUI() {
+      const badge = document.getElementById('carryBadge');
+      const lbl = document.getElementById('btnALabel');
+      if (localPlayer.carrying) {
+        badge.classList.remove('hidden');
+        lbl.textContent = 'LEPAS';
+      } else {
+        badge.classList.add('hidden');
+        lbl.textContent = 'AMBIL';
+      }
+    }
+
+    // =========================================================================
+    // 11. LIVE CHAT, TOAST, PARTIKEL & FLOATING TEXT
+    // =========================================================================
+    function escapeHtml(str) {
+      return String(str).replace(/[&<>"']/g, m => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[m]));
+    }
+
+    let toastTimer = null;
+    function showToast(msg) {
+      const el = document.getElementById('toastMsg');
+      el.textContent = msg;
+      el.classList.remove('hidden');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => el.classList.add('hidden'), 2400);
+    }
+
+    function addFloatingText(x, y, text, color = '#fff') {
+      floatingTexts.push({ x, y, text, color, life: 1.2 });
+    }
+
+    function spawnDust(x, y) {
+      particles.push({
+        x: x + (Math.random() * 8 - 4),
+        y: y + (Math.random() * 4 - 2),
+        vx: (Math.random() - 0.5) * 18,
+        vy: -6 - Math.random() * 12,
+        color: 'rgba(226, 212, 183, 0.72)',
+        size: 3 + Math.random() * 3,
+        life: 0.45,
+        maxLife: 0.45
+      });
+    }
+
+    function spawnBurst(x, y, color, count = 10) {
+      for (let i = 0; i < count; i++) {
+        const a = (Math.PI * 2 * i) / count + Math.random() * 0.4;
+        const spd = 45 + Math.random() * 75;
+        particles.push({
+          x, y,
+          vx: Math.cos(a) * spd,
+          vy: Math.sin(a) * spd - 20,
+          color,
+          size: 3 + Math.random() * 3.5,
+          life: 0.55 + Math.random() * 0.25,
+          maxLife: 0.8
+        });
+      }
+    }
+
+    function renderChatMessages() {
+      const box = document.getElementById('chatMessages');
+      if (!box) return;
+      const myMention = '@' + localPlayer.nick.toLowerCase();
+      box.innerHTML = chatHistory.map(m => {
+        const safeText = escapeHtml(m.text).replace(/(@\w+)/g, '<span class="text-amber-300 font-bold">$1</span>');
+        const isMeMentioned = m.text.toLowerCase().includes(myMention);
+        return `<div class="px-1.5 py-0.5 rounded ${isMeMentioned ? 'bg-amber-500/30 border border-amber-400/60' : ''}">
+          <span class="text-emerald-300 font-bold">${escapeHtml(m.nick)}:</span> ${safeText}
+        </div>`;
+      }).join('');
+      box.scrollTop = box.scrollHeight;
+    }
+
+    async function sendChatMessage(rawText) {
+      const text = (rawText || '').trim().slice(0, 80);
+      if (!text) return;
+      const msg = { nick: localPlayer.nick, text, ts: Date.now() };
+      playSFX('chat');
+      if (fbReady && db) {
+        try {
+          await addDoc(collection(db, 'artifacts', APP_ID, 'public', 'data', 'chat'), msg);
+          return;
+        } catch (e) {}
+      }
+      chatHistory.push(msg);
+      if (chatHistory.length > 30) chatHistory.shift();
+      renderChatMessages();
+    }
+
+    // =========================================================================
+    // 12. RENDERER 2D HD TAJAM & REALISTIS (DESA, MASJID SU'ADA, KEDAI RAISA)
+    // =========================================================================
+    function drawRoundedRect(c, x, y, w, h, r) {
+      c.beginPath();
+      c.moveTo(x + r, y);
+      c.lineTo(x + w - r, y);
+      c.quadraticCurveTo(x + w, y, x + w, y + r);
+      c.lineTo(x + w, y + h - r);
+      c.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+      c.lineTo(x + r, y + h);
+      c.quadraticCurveTo(x, y + h, x, y + h - r);
+      c.lineTo(x, y + r);
+      c.quadraticCurveTo(x, y, x + r, y);
+      c.closePath();
+    }
+
+    function drawRoadAndCanal(c) {
+      // Rumput dasar bergradien
+      const grassGrad = c.createLinearGradient(0, 0, WORLD_W, WORLD_H);
+      grassGrad.addColorStop(0, '#5a8f49');
+      grassGrad.addColorStop(0.5, '#689f52');
+      grassGrad.addColorStop(1, '#4f8241');
+      c.fillStyle = grassGrad;
+      c.fillRect(0, 0, WORLD_W, WORLD_H);
+
+      // Detail tekstur rumput & bunga kecil
+      for (let i = 0; i < 160; i++) {
+        const gx = ((i * 197) % (WORLD_W - 120)) + 60;
+        const gy = ((i * 313) % (WORLD_H - 100)) + 50;
+        if (gx > 810 && gx < 1100) continue;
+        c.fillStyle = i % 3 === 0 ? 'rgba(42, 74, 33, 0.38)' : 'rgba(134, 194, 96, 0.35)';
+        c.fillRect(gx, gy, 8, 4);
+        if (i % 7 === 0) {
+          c.fillStyle = i % 14 === 0 ? '#fef08a' : '#f9a8d4';
+          c.beginPath();
+          c.arc(gx + 3, gy + 2, 2.5, 0, Math.PI * 2);
+          c.fill();
+        }
+      }
+
+      // Jalan tanah / kerikil halaman kedai & masjid
+      c.fillStyle = '#c8aa7a';
+      c.fillRect(200, 275, 650, 95); // Jalur depan Rumah 1
+      c.fillRect(190, 645, 660, 65); // Jalur depan Masjid
+      c.fillRect(1085, 470, 610, 215); // Parkiran kerikil Kedai
+      c.fillStyle = '#b79868';
+      for (let i = 0; i < 90; i++) {
+        const px = 1100 + ((i * 73) % 580);
+        const py = 480 + ((i * 41) % 190);
+        c.fillRect(px, py, 5, 3);
+      }
+
+      // Bahu jalan tanah kiri & kanan aspal
+      c.fillStyle = '#b99665';
+      c.fillRect(830, 0, 255, WORLD_H);
+
+      // Jalan aspal utama di tengah
+      const roadGrad = c.createLinearGradient(865, 0, 1050, 0);
+      roadGrad.addColorStop(0, '#3f454d');
+      roadGrad.addColorStop(0.5, '#4b525c');
+      roadGrad.addColorStop(1, '#3b4149');
+      c.fillStyle = roadGrad;
+      c.fillRect(865, 0, 185, WORLD_H);
+
+      // Marka tepi aspal & garis putus-putus tengah
+      c.fillStyle = 'rgba(255,255,255,0.45)';
+      c.fillRect(872, 0, 4, WORLD_H);
+      c.fillRect(1040, 0, 4, WORLD_H);
+      c.fillStyle = '#f8fafc';
+      for (let y = 18; y < WORLD_H; y += 64) {
+        c.fillRect(954, y, 8, 34);
+      }
+
+      // Kanal air di kiri & bawah Masjid Su'ada
+      const waterGrad = c.createLinearGradient(0, 710, 0, 758);
+      waterGrad.addColorStop(0, '#38bdf8');
+      waterGrad.addColorStop(1, '#0284c7');
+      c.fillStyle = waterGrad;
+      c.fillRect(130, 0, 50, 755);
+      c.fillRect(0, 710, 832, 48);
+
+      // Riak air animasi
+      c.strokeStyle = 'rgba(224, 242, 254, 0.65)';
+      c.lineWidth = 2;
+      for (let i = 0; i < 16; i++) {
+        const wx = ((i * 65 + animClock * 26) % 790) + 18;
+        c.beginPath();
+        c.moveTo(wx, 725 + (i % 2) * 14);
+        c.lineTo(wx + 22, 725 + (i % 2) * 14);
+        c.stroke();
+      }
+
+      // Jembatan kayu kiri & bawah Masjid Su'ada
+      c.fillStyle = '#7c4a24';
+      c.fillRect(122, 326, 66, 82); // Jembatan kiri
+      c.fillRect(446, 704, 98, 60); // Jembatan bawah
+      c.fillStyle = '#a16236';
+      for (let y = 332; y < 404; y += 11) c.fillRect(126, y, 58, 7);
+      for (let x = 452; x < 540; x += 12) c.fillRect(x, 708, 8, 52);
+
+      // Tiang listrik & motor parkir di pinggir jalan
+      for (let y = 120; y < WORLD_H; y += 260) {
+        c.fillStyle = 'rgba(0,0,0,0.25)';
+        c.beginPath(); c.ellipse(848, y + 6, 12, 5, 0, 0, Math.PI * 2); c.fill();
+        c.fillStyle = '#64748b';
+        c.fillRect(844, y - 48, 8, 54);
+        c.fillStyle = '#475569';
+        c.fillRect(834, y - 44, 28, 4);
+      }
+    }
+
+    function drawHouse(c, x, y, w, h, title, isBottom) {
+      // Bayangan bangunan
+      c.fillStyle = 'rgba(15, 23, 42, 0.28)';
+      drawRoundedRect(c, x + 10, y + 14, w, h, 10);
+      c.fill();
+
+      // Dinding kayu
+      c.fillStyle = '#7c4f2b';
+      c.fillRect(x + 12, y + h * 0.56, w - 24, h * 0.44);
+      c.strokeStyle = '#3b2313';
+      c.lineWidth = 3;
+      c.strokeRect(x + 12, y + h * 0.56, w - 24, h * 0.44);
+
+      // Jendela & Pintu
+      c.fillStyle = '#3b2313';
+      c.fillRect(x + 50, y + h * 0.66, 44, 34);
+      c.fillStyle = '#fde68a';
+      c.fillRect(x + 54, y + h * 0.68, 36, 28);
+      c.fillStyle = '#5c3419';
+      c.fillRect(x + w - 95, y + h * 0.62, 46, h * 0.38);
+
+      // Atap sirap kayu bergradien
+      const roofGrad = c.createLinearGradient(x, y, x, y + h * 0.62);
+      roofGrad.addColorStop(0, isBottom ? '#785643' : '#6e4e37');
+      roofGrad.addColorStop(1, isBottom ? '#543b2c' : '#4a3222');
+      c.fillStyle = roofGrad;
+      drawRoundedRect(c, x, y, w, h * 0.62, 8);
+      c.fill();
+      c.strokeStyle = '#2d1c11';
+      c.lineWidth = 3;
+      c.stroke();
+
+      // Garis genteng/sirap
+      c.strokeStyle = 'rgba(255,255,255,0.12)';
+      c.lineWidth = 1.5;
+      for (let ry = y + 18; ry < y + h * 0.58; ry += 16) {
+        c.beginPath(); c.moveTo(x + 8, ry); c.lineTo(x + w - 8, ry); c.stroke();
+      }
+
+      // Label Rumah
+      c.fillStyle = 'rgba(15, 23, 42, 0.82)';
+      drawRoundedRect(c, x + w / 2 - 82, y + 12, 164, 24, 6);
+      c.fill();
+      c.fillStyle = '#fde047';
+      c.font = 'bold 13px sans-serif';
+      c.textAlign = 'center';
+      c.fillText(title, x + w / 2, y + 29);
+    }
+
+    function drawMasjidSuada(c) {
+      const x = 245, y = 375, w = 445, h = 270;
+
+      // Pagar halaman masjid
+      c.strokeStyle = '#6b4226';
+      c.lineWidth = 6;
+      c.strokeRect(x - 16, y - 10, w + 32, h + 20);
+
+      // Bayangan masjid
+      c.fillStyle = 'rgba(15, 23, 42, 0.3)';
+      drawRoundedRect(c, x + 12, y + 18, w, h, 12);
+      c.fill();
+
+      // Badan bangunan kayu tradisional Banjar
+      c.fillStyle = '#8b5a2b';
+      c.fillRect(x + 20, y + 120, w - 40, h - 120);
+      c.strokeStyle = '#3b2313';
+      c.lineWidth = 3;
+      c.strokeRect(x + 20, y + 120, w - 40, h - 120);
+
+      // Atap tumpang 3 tingkat khas Masjid Su'ada
+      const tiers = [
+        { ox: 0, oy: 75, tw: w - 60, th: 95, col: '#5c3c24' },
+        { ox: 48, oy: 34, tw: w - 156, th: 72, col: '#6e492c' },
+        { ox: 102, oy: 0, tw: w - 264, th: 52, col: '#7d5434' }
+      ];
+      for (const t of tiers) {
+        c.fillStyle = t.col;
+        drawRoundedRect(c, x + t.ox, y + t.oy, t.tw, t.th, 8);
+        c.fill();
+        c.strokeStyle = '#2c1a0e';
+        c.lineWidth = 2.5;
+        c.stroke();
+      }
+
+      // Kubah perak di kanan masjid
+      const domeX = x + w - 78, domeY = y + 72;
+      const domeGrad = c.createRadialGradient(domeX - 10, domeY - 12, 6, domeX, domeY, 46);
+      domeGrad.addColorStop(0, '#e2e8f0');
+      domeGrad.addColorStop(0.6, '#94a3b8');
+      domeGrad.addColorStop(1, '#475569');
+      c.fillStyle = domeGrad;
+      c.beginPath();
+      c.arc(domeX, domeY, 44, 0, Math.PI * 2);
+      c.fill();
+      c.strokeStyle = '#334155';
+      c.lineWidth = 2.5;
+      c.stroke();
+
+      // Mustaka / puncak masjid
+      c.fillStyle = '#facc15';
+      c.beginPath();
+      c.arc(x + (w - 60) / 2, y - 4, 7, 0, Math.PI * 2);
+      c.fill();
+
+      // Papan nama Masjid Su'ada (hijau elegan)
+      c.fillStyle = '#14532d';
+      drawRoundedRect(c, x + w / 2 - 96, y + h - 30, 192, 28, 6);
+      c.fill();
+      c.strokeStyle = '#facc15';
+      c.lineWidth = 2;
+      c.stroke();
+      c.fillStyle = '#fef08a';
+      c.font = 'bold 14px sans-serif';
+      c.textAlign = 'center';
+      c.fillText("🕌 MASJID SU'ADA", x + w / 2, y + h - 11);
+    }
+
+    function drawKedaiRaisa(c) {
+      const x = 1175, y = 185, w = 465, h = 285;
+
+      // Bayangan kedai
+      c.fillStyle = 'rgba(15, 23, 42, 0.28)';
+      drawRoundedRect(c, x + 10, y + 14, w, h, 10);
+      c.fill();
+
+      // Dinding luar mint-hijau khas kedai
+      c.fillStyle = '#7fb685';
+      drawRoundedRect(c, x, y, w, h, 8);
+      c.fill();
+      c.strokeStyle = '#2d4a32';
+      c.lineWidth = 4;
+      c.stroke();
+
+      // Lantai kayu interior kedai
+      c.fillStyle = '#c58b52';
+      c.fillRect(x + 12, y + 14, w - 24, h - 38);
+
+      // Papan garis lantai
+      c.strokeStyle = 'rgba(92, 58, 33, 0.22)';
+      c.lineWidth = 1;
+      for (let ly = y + 32; ly < y + h - 24; ly += 18) {
+        c.beginPath(); c.moveTo(x + 12, ly); c.lineTo(x + w - 12, ly); c.stroke();
+      }
+
+      // Etalase Pisang Keju (kiri dalam)
+      c.fillStyle = '#e0f2fe';
+      c.fillRect(x + 22, y + 72, 118, 54);
+      c.strokeStyle = '#0369a1';
+      c.lineWidth = 2.5;
+      c.strokeRect(x + 22, y + 72, 118, 54);
+      // Barisan nampan pisang keju
+      for (let i = 0; i < 4; i++) {
+        c.fillStyle = '#facc15';
+        c.fillRect(x + 30 + i * 26, y + 84, 20, 12);
+        c.fillStyle = '#fef9c3';
+        c.fillRect(x + 30 + i * 26, y + 104, 20, 12);
+      }
+
+      // Dapur & wajan penggorengan (kanan atas dalam)
+      c.fillStyle = '#475569';
+      c.fillRect(x + w - 145, y + 26, 120, 52);
+      c.fillStyle = '#1e293b';
+      c.beginPath(); c.arc(x + w - 108, y + 52, 16, 0, Math.PI * 2); c.fill();
+      c.beginPath(); c.arc(x + w - 62, y + 52, 16, 0, Math.PI * 2); c.fill();
+      // Uap wajan animasi
+      const steamOffset = (animClock * 18) % 20;
+      c.fillStyle = 'rgba(255,255,255,0.45)';
+      c.beginPath(); c.arc(x + w - 108, y + 38 - steamOffset, 7, 0, Math.PI * 2); c.fill();
+      c.beginPath(); c.arc(x + w - 62, y + 42 - steamOffset, 6, 0, Math.PI * 2); c.fill();
+
+      // Meja counter tengah
+      c.fillStyle = '#9a6338';
+      c.fillRect(x + 170, y + 132, 155, 42);
+      c.strokeStyle = '#5c3a21';
+      c.lineWidth = 2;
+      c.strokeRect(x + 170, y + 132, 155, 42);
+
+      // Papan Nama KEDAI PISANG KEJU RAISA
+      c.fillStyle = '#92400e';
+      drawRoundedRect(c, x + w / 2 - 145, y - 20, 290, 34, 8);
+      c.fill();
+      c.strokeStyle = '#facc15';
+      c.lineWidth = 3;
+      c.stroke();
+      c.fillStyle = '#fef08a';
+      c.font = 'bold 16px sans-serif';
+      c.textAlign = 'center';
+      c.fillText('🍌 KEDAI PISANG KEJU RAISA', x + w / 2, y + 3);
+
+      // Bendera Merah Putih berkibar di kiri kedai
+      c.fillStyle = '#e2e8f0';
+      c.fillRect(x - 42, y + 12, 4, 82);
+      const wave = Math.sin(animClock * 6) * 3;
+      c.fillStyle = '#dc2626';
+      c.fillRect(x - 38, y + 14 + wave * 0.3, 30, 10);
+      c.fillStyle = '#ffffff';
+      c.fillRect(x - 38, y + 24 + wave * 0.3, 30, 10);
+    }
+
+    function drawOutdoorCafe(c) {
+      const x = 1170, y = 695, w = 495, h = 305;
+      c.fillStyle = '#b7b3a8';
+      drawRoundedRect(c, x, y, w, h, 10);
+      c.fill();
+      c.strokeStyle = '#6b4226';
+      c.lineWidth = 6;
+      c.stroke();
+
+      // Meja-meja kayu outdoor & payung taman
+      const tables = [
+        { tx: x + 85, ty: y + 85 }, { tx: x + 235, ty: y + 85 }, { tx: x + 395, ty: y + 85 },
+        { tx: x + 115, ty: y + 215 }, { tx: x + 295, ty: y + 215 }, { tx: x + 415, ty: y + 205 }
+      ];
+      for (const t of tables) {
+        c.fillStyle = 'rgba(0,0,0,0.22)';
+        c.beginPath(); c.ellipse(t.tx + 4, t.ty + 6, 30, 20, 0, 0, Math.PI * 2); c.fill();
+        c.fillStyle = '#925c32';
+        drawRoundedRect(c, t.tx - 26, t.ty - 16, 52, 32, 6);
+        c.fill();
+        c.strokeStyle = '#4a2e19';
+        c.lineWidth = 2;
+        c.stroke();
+      }
+
+      // Payung kafe di meja tengah atas
+      c.fillStyle = '#fef3c7';
+      c.beginPath(); c.arc(x + 235, y + 80, 34, 0, Math.PI * 2); c.fill();
+      c.strokeStyle = '#b45309';
+      c.lineWidth = 2;
+      c.stroke();
+
+      // Lampu taman berpendar hangat
+      const glow = 0.25 + Math.sin(animClock * 3) * 0.08;
+      for (const lx of [x + 175, x + 355]) {
+        const g = c.createRadialGradient(lx, y + 155, 4, lx, y + 155, 42);
+        g.addColorStop(0, `rgba(254, 240, 138, ${glow})`);
+        g.addColorStop(1, 'rgba(254, 240, 138, 0)');
+        c.fillStyle = g;
+        c.beginPath(); c.arc(lx, y + 155, 42, 0, Math.PI * 2); c.fill();
+        c.fillStyle = '#fde047';
+        c.beginPath(); c.arc(lx, y + 155, 5, 0, Math.PI * 2); c.fill();
+      }
+    }
+
+    function drawTree(c, x, y, r, type) {
+      const sway = Math.sin(animClock * 1.8 + x * 0.02) * 3;
+      c.fillStyle = 'rgba(0,0,0,0.24)';
+      c.beginPath(); c.ellipse(x + 6, y + 16, r * 0.85, r * 0.45, 0, 0, Math.PI * 2); c.fill();
+
+      c.fillStyle = '#6b4226';
+      c.fillRect(x - 6, y - 4, 12, 24);
+
+      if (type === 'palm') {
+        for (let i = 0; i < 6; i++) {
+          const ang = (Math.PI * 2 * i) / 6 + sway * 0.02;
+          c.fillStyle = i % 2 === 0 ? '#2e7d32' : '#388e3c';
+          c.beginPath();
+          c.ellipse(x + Math.cos(ang) * r * 0.55, y - 8 + Math.sin(ang) * r * 0.45, r * 0.55, r * 0.22, ang, 0, Math.PI * 2);
+          c.fill();
+        }
+      } else {
+        const g = c.createRadialGradient(x - 8 + sway, y - 16, 6, x + sway, y - 10, r);
+        g.addColorStop(0, '#66bb6a');
+        g.addColorStop(0.7, '#2e7d32');
+        g.addColorStop(1, '#1b5e20');
+        c.fillStyle = g;
+        c.beginPath(); c.arc(x + sway, y - 10, r, 0, Math.PI * 2); c.fill();
+      }
+    }
+
+    function drawSnack(c, x, y) {
+      const bob = Math.sin(animClock * 5 + x) * 3;
+      // Lingkaran cahaya penanda snack
+      c.fillStyle = 'rgba(250, 204, 21, 0.35)';
+      c.beginPath(); c.arc(x, y + 4, 20 + bob * 0.4, 0, Math.PI * 2); c.fill();
+
+      // Kotak bungkusan Pisang Keju
+      c.fillStyle = '#fef3c7';
+      drawRoundedRect(c, x - 14, y - 12 + bob, 28, 22, 5);
+      c.fill();
+      c.strokeStyle = '#b45309';
+      c.lineWidth = 2.5;
+      c.stroke();
+
+      // Pita merah + ikon pisang
+      c.fillStyle = '#ef4444';
+      c.fillRect(x - 14, y - 2 + bob, 28, 4);
+      c.fillStyle = '#facc15';
+      c.beginPath(); c.arc(x, y - 2 + bob, 6, 0.2, Math.PI * 1.3); c.fill();
+    }
+
+    function drawCar(c, car) {
+      c.save();
+      c.translate(car.x, car.y);
+      if (car.dir > 0) c.rotate(Math.PI);
+
+      // Bayangan mobil
+      c.fillStyle = 'rgba(0,0,0,0.38)';
+      drawRoundedRect(c, -car.w / 2 + 5, -car.h / 2 + 6, car.w, car.h, 10);
+      c.fill();
+
+      // Bodi mobil dengan gradien metalik
+      const bodyGrad = c.createLinearGradient(-car.w / 2, 0, car.w / 2, 0);
+      bodyGrad.addColorStop(0, car.color);
+      bodyGrad.addColorStop(0.5, '#ffffff44');
+      bodyGrad.addColorStop(1, car.color);
+      c.fillStyle = car.color;
+      drawRoundedRect(c, -car.w / 2, -car.h / 2, car.w, car.h, 10);
+      c.fill();
+      c.fillStyle = bodyGrad;
+      drawRoundedRect(c, -car.w / 2, -car.h / 2, car.w, car.h, 10);
+      c.fill();
+      c.strokeStyle = '#0f172a';
+      c.lineWidth = 2.5;
+      c.stroke();
+
+      // Kaca depan & belakang
+      c.fillStyle = '#bae6fd';
+      drawRoundedRect(c, -car.w / 2 + 5, -car.h / 2 + 12, car.w - 10, 16, 4);
+      c.fill();
+      c.fillStyle = '#7dd3fc';
+      drawRoundedRect(c, -car.w / 2 + 6, car.h / 2 - 22, car.w - 12, 12, 3);
+      c.fill();
+
+      // Lampu depan menyala
+      c.fillStyle = '#fef08a';
+      c.fillRect(-car.w / 2 + 5, -car.h / 2 - 2, 9, 5);
+      c.fillRect(car.w / 2 - 14, -car.h / 2 - 2, 9, 5);
+
+      // Lampu rem belakang
+      c.fillStyle = '#ef4444';
+      c.fillRect(-car.w / 2 + 5, car.h / 2 - 3, 9, 4);
+      c.fillRect(car.w / 2 - 14, car.h / 2 - 3, 9, 4);
+
+      c.restore();
+    }
+
+    function drawPixelCharacter(c, x, y, char, dir = 'down', walkFrame = 0, opts = {}) {
+      const scale = opts.scale || 1.32;
+      const moving = !!opts.moving;
+      const carrying = !!opts.carrying;
+      const knockedDown = !!opts.knockedDown;
+
+      c.save();
+      c.translate(x, y);
+      c.scale(scale, scale);
+
+      if (knockedDown) {
+        c.rotate(Math.PI / 2);
+        c.translate(0, -6);
+      }
+
+      const swing = moving ? Math.sin(walkFrame * 1.4) * 4.5 : 0;
+      const bob = moving ? Math.abs(Math.sin(walkFrame * 1.4)) * 2.2 : Math.sin(animClock * 2.5 + x) * 0.6;
+
+      // Bayangan oval halus
+      c.fillStyle = 'rgba(0, 0, 0, 0.3)';
+      c.beginPath();
+      c.ellipse(0, 12, 11, 5, 0, 0, Math.PI * 2);
+      c.fill();
+
+      // Kaki (animasi berlawanan)
+      c.fillStyle = char.pants || '#1e293b';
+      drawRoundedRect(c, -6, 3 + swing * 0.45, 5, 9, 2); c.fill();
+      drawRoundedRect(c, 1, 3 - swing * 0.45, 5, 9, 2); c.fill();
+
+      // Sepatu
+      c.fillStyle = '#111827';
+      c.fillRect(-6.5, 10 + swing * 0.45, 5.5, 3);
+      c.fillRect(1, 10 - swing * 0.45, 5.5, 3);
+
+      // Badan / Baju
+      c.fillStyle = char.shirt || '#2563eb';
+      drawRoundedRect(c, -8, -8 - bob, 16, 13, 4);
+      c.fill();
+      c.strokeStyle = 'rgba(0,0,0,0.35)';
+      c.lineWidth = 1;
+      c.stroke();
+
+      // Celemek untuk Acil Ida & Paman Satar
+      if (char.apron) {
+        c.fillStyle = '#fef9c3';
+        c.fillRect(-5, -5 - bob, 10, 10);
+      }
+
+      // Lengan (mengangkat jika bawa snack)
+      c.fillStyle = char.skin || '#eac096';
+      if (carrying) {
+        drawRoundedRect(c, -11, -13 - bob, 4, 10, 2); c.fill();
+        drawRoundedRect(c, 7, -13 - bob, 4, 10, 2); c.fill();
+      } else {
+        drawRoundedRect(c, -11, -6 - bob - swing * 0.35, 3.8, 9, 2); c.fill();
+        drawRoundedRect(c, 7.2, -6 - bob + swing * 0.35, 3.8, 9, 2); c.fill();
+      }
+
+      // Kepala
+      c.fillStyle = char.skin || '#eac096';
+      c.beginPath();
+      c.arc(0, -15 - bob, 8.2, 0, Math.PI * 2);
+      c.fill();
+      c.strokeStyle = 'rgba(0,0,0,0.28)';
+      c.lineWidth = 1;
+      c.stroke();
+
+      // Rambut / Hijab / Topi
+      if (char.hijab) {
+        c.fillStyle = char.hatColor || '#f472b6';
+        c.beginPath();
+        c.arc(0, -16 - bob, 9.2, Math.PI * 0.85, Math.PI * 2.15);
+        c.fill();
+        c.fillRect(-8.5, -14 - bob, 3, 9);
+        c.fillRect(5.5, -14 - bob, 3, 9);
+      } else {
+        c.fillStyle = char.hair || '#1c1917';
+        c.beginPath();
+        c.arc(0, -17 - bob, 8.5, Math.PI, Math.PI * 2);
+        c.fill();
+        if (char.hat === 'peci') {
+          c.fillStyle = char.hatColor || '#111827';
+          drawRoundedRect(c, -7, -25 - bob, 14, 6, 2);
+          c.fill();
+        } else if (char.hat === 'cap') {
+          c.fillStyle = char.hatColor || '#dc2626';
+          c.beginPath();
+          c.arc(0, -18 - bob, 8.6, Math.PI, Math.PI * 2);
+          c.fill();
+          c.fillRect(-8, -19 - bob, 18, 2.8);
+        }
+      }
+
+      // Mata (berkedip natural)
+      if (dir !== 'up') {
+        const blink = (Math.floor(animClock * 2.2 + x) % 14 === 0);
+        const eyeOffsetX = dir === 'left' ? -2 : (dir === 'right' ? 2 : 0);
+        c.fillStyle = '#0f172a';
+        if (blink) {
+          c.fillRect(-4 + eyeOffsetX, -14.5 - bob, 2.6, 1);
+          c.fillRect(1.5 + eyeOffsetX, -14.5 - bob, 2.6, 1);
+        } else {
+          c.beginPath(); c.arc(-2.8 + eyeOffsetX, -14.5 - bob, 1.35, 0, Math.PI * 2); c.fill();
+          c.beginPath(); c.arc(2.8 + eyeOffsetX, -14.5 - bob, 1.35, 0, Math.PI * 2); c.fill();
+        }
+      }
+
+      // Bungkusan Pisang Keju di atas kepala saat membawa
+      if (carrying) {
+        c.fillStyle = '#fef3c7';
+        drawRoundedRect(c, -9, -34 - bob, 18, 12, 3);
+        c.fill();
+        c.strokeStyle = '#b45309';
+        c.lineWidth = 1.5;
+        c.stroke();
+        c.fillStyle = '#ef4444';
+        c.fillRect(-9, -29 - bob, 18, 2.5);
+      }
+
+      c.restore();
+
+      // Label nama di atas kepala
+      if (opts.label) {
+        c.save();
+        c.font = 'bold 12px sans-serif';
+        const tw = c.measureText(opts.label).width;
+        c.fillStyle = opts.isMe ? 'rgba(217, 119, 6, 0.92)' : 'rgba(15, 23, 42, 0.78)';
+        drawRoundedRect(c, x - tw / 2 - 6, y - 46 * (scale / 1.32), tw + 12, 17, 5);
+        c.fill();
+        c.fillStyle = '#ffffff';
+        c.textAlign = 'center';
+        c.fillText(opts.label, x, y - 33 * (scale / 1.32));
+        c.restore();
+      }
+    }
+
+    function drawWorld(c) {
+      drawRoadAndCanal(c);
+      drawHouse(c, 280, 45, 420, 225, '🏠 RUMAH 1', false);
+      drawMasjidSuada(c);
+      drawHouse(c, 300, 785, 390, 240, '🏠 RUMAH 2', true);
+      drawKedaiRaisa(c);
+      drawOutdoorCafe(c);
+
+      // Zona Drop-Off bercahaya emas
+      const pulse = 0.45 + Math.sin(animClock * 4.5) * 0.25;
+      for (const dz of DROP_ZONES) {
+        c.save();
+        c.strokeStyle = `rgba(250, 204, 21, ${0.65 + pulse * 0.35})`;
+        c.fillStyle = `rgba(250, 204, 21, ${0.18 + pulse * 0.14})`;
+        c.lineWidth = 3;
+        c.beginPath();
+        c.arc(dz.x, dz.y, dz.r, 0, Math.PI * 2);
+        c.fill();
+        c.stroke();
+        c.fillStyle = '#fef08a';
+        c.font = 'bold 12px sans-serif';
+        c.textAlign = 'center';
+        c.fillText('ANTAR SINI', dz.x, dz.y + 4);
+        c.restore();
+      }
+
+      // Snack di 3 penjuru kedai / jatuh di tanah
+      for (const s of snacks) {
+        drawSnack(c, s.x, s.y);
+      }
+
+      // Kumpulkan entitas untuk Y-sorting agar realistis (depan/belakang)
+      const renderables = [];
+      for (const t of TREES) {
+        renderables.push({ y: t.y, draw: () => drawTree(c, t.x, t.y, t.r, t.type) });
+      }
+      for (const npc of NPCS) {
+        renderables.push({
+          y: npc.y,
+          draw: () => {
+            drawPixelCharacter(c, npc.x, npc.y, npc.char, 'down', animClock * 1.6, { scale: 1.35, label: npc.name });
+            // Balon teks NPC
+            const speech = npc.name === 'Acil Ida' ? npcSpeech.ida : npcSpeech.satar;
+            c.font = 'bold 11px sans-serif';
+            const sw = c.measureText(speech).width;
+            c.fillStyle = 'rgba(255, 251, 235, 0.92)';
+            drawRoundedRect(c, npc.x - sw / 2 - 7, npc.y - 72, sw + 14, 18, 6);
+            c.fill();
+            c.strokeStyle = '#92400e';
+            c.lineWidth = 1.5;
+            c.stroke();
+            c.fillStyle = '#78350f';
+            c.textAlign = 'center';
+            c.fillText(speech, npc.x, npc.y - 59);
+          }
+        });
+      }
+      for (const car of cars) {
+        renderables.push({ y: car.y, draw: () => drawCar(c, car) });
+      }
+      for (const b of bots) {
+        renderables.push({
+          y: b.y,
+          draw: () => drawPixelCharacter(c, b.x, b.y, CHARACTERS[b.charId] || CHARACTERS[0], b.dir, b.walkFrame, {
+            scale: 1.32, moving: b.moving, carrying: b.carrying, knockedDown: Date.now() < b.knockedDownUntil, label: b.nick
+          })
+        });
+      }
+      for (const rp of remotePlayers.values()) {
+        const rx = rp.renderX !== undefined ? rp.renderX : rp.x;
+        const ry = rp.renderY !== undefined ? rp.renderY : rp.y;
+        renderables.push({
+          y: ry,
+          draw: () => drawPixelCharacter(c, rx, ry, CHARACTERS[rp.charId] || CHARACTERS[0], rp.dir || 'down', rp.walkFrame || 0, {
+            scale: 1.32, moving: !!rp.moving, carrying: !!rp.carrying, knockedDown: !!rp.knockedDown, label: rp.nick
+          })
+        });
+      }
+      if (gameRunning) {
+        renderables.push({
+          y: localPlayer.y,
+          draw: () => drawPixelCharacter(c, localPlayer.x, localPlayer.y, CHARACTERS[localPlayer.charId], localPlayer.dir, localPlayer.walkFrame, {
+            scale: 1.35, moving: localPlayer.moving, carrying: localPlayer.carrying, knockedDown: Date.now() < localPlayer.knockedDownUntil, label: localPlayer.nick, isMe: true
+          })
+        });
+      }
+
+      renderables.sort((a, b) => a.y - b.y);
+      for (const r of renderables) r.draw();
+
+      // Partikel debu & percikan
+      for (const pt of particles) {
+        c.globalAlpha = Math.max(0, pt.life / pt.maxLife);
+        c.fillStyle = pt.color;
+        c.beginPath();
+        c.arc(pt.x, pt.y, pt.size, 0, Math.PI * 2);
+        c.fill();
+      }
+      c.globalAlpha = 1;
+
+      // Floating text poin & tabrakan
+      for (const ft of floatingTexts) {
+        c.save();
+        c.globalAlpha = Math.min(1, ft.life);
+        c.font = 'bold 16px sans-serif';
+        c.textAlign = 'center';
+        c.strokeStyle = '#0f172a';
+        c.lineWidth = 3.5;
+        c.strokeText(ft.text, ft.x, ft.y);
+        c.fillStyle = ft.color;
+        c.fillText(ft.text, ft.x, ft.y);
+        c.restore();
+      }
+    }
+
+    function drawDirectionArrow(c, camX, camY, zoom, vw, vh) {
+      if (!gameRunning) return;
+      let target = null;
+      if (localPlayer.carrying) {
+        // Arahkan ke rumah tujuan terdekat
+        let bestD = Infinity;
+        for (const dz of DROP_ZONES) {
+          const d = Math.hypot(dz.x - localPlayer.x, dz.y - localPlayer.y);
+          if (d < bestD) { bestD = d; target = dz; }
+        }
+      } else if (snacks.length > 0) {
+        let bestD = Infinity;
+        for (const s of snacks) {
+          const d = Math.hypot(s.x - localPlayer.x, s.y - localPlayer.y);
+          if (d < bestD) { bestD = d; target = s; }
+        }
+      }
+      if (!target) return;
+
+      const sx = (target.x - camX) * zoom;
+      const sy = (target.y - camY) * zoom;
+      if (sx > 30 && sx < vw - 30 && sy > 90 && sy < vh - 120) return;
+
+      const ang = Math.atan2(sy - vh / 2, sx - vw / 2);
+      const padX = Math.max(36, Math.min(vw - 36, vw / 2 + Math.cos(ang) * (vw * 0.42)));
+      const padY = Math.max(110, Math.min(vh - 150, vh / 2 + Math.sin(ang) * (vh * 0.36)));
+
+      c.save();
+      c.translate(padX, padY);
+      c.rotate(ang);
+      c.fillStyle = localPlayer.carrying ? '#facc15' : '#4ade80';
+      c.strokeStyle = '#0f172a';
+      c.lineWidth = 2.5;
+      c.beginPath();
+      c.moveTo(14, 0);
+      c.lineTo(-10, -9);
+      c.lineTo(-6, 0);
+      c.lineTo(-10, 9);
+      c.closePath();
+      c.fill();
+      c.stroke();
+      c.restore();
+    }
+
+    // =========================================================================
+    // 13. MAIN GAME LOOP (PORTRAIT VIEWPORT + HD ANTI-ALIASING)
+    // =========================================================================
+    let snackSpawnAcc = 0;
+
+    function resizeCanvas() {
+      const dpr = Math.min(window.devicePixelRatio || 1, 3);
+      const w = viewportEl.clientWidth || window.innerWidth;
+      const h = viewportEl.clientHeight || window.innerHeight;
+      canvas.width = Math.floor(w * dpr);
+      canvas.height = Math.floor(h * dpr);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      ctx.imageSmoothingEnabled = true;
+      ctx.imageSmoothingQuality = 'high';
+    }
+    window.addEventListener('resize', resizeCanvas);
+    resizeCanvas();
+
+    function gameLoop(now) {
+      const dt = Math.min(0.05, (now - lastTime) / 1000);
+      lastTime = now;
+      animClock += dt;
+
+      updateCars(dt);
+      if (gameRunning) {
+        snackSpawnAcc += dt;
+        if (snackSpawnAcc > 3.2) {
+          snackSpawnAcc = 0;
+          ensureSnacksSpawned();
+        }
+        updateLocalPlayer(dt);
+        updateBots(dt);
+        updateCooldownUI();
+      }
+
+      // Interpolasi gerakan pemain asli lain agar halus (tidak patah-patah)
+      for (const rp of remotePlayers.values()) {
+        const dx = (rp.x || 0) - (rp.renderX || 0);
+        const dy = (rp.y || 0) - (rp.renderY || 0);
+        const dist = Math.hypot(dx, dy);
+        if (dist > 1.5) {
+          const factor = Math.min(1, dt * 10);
+          rp.renderX += dx * factor;
+          rp.renderY += dy * factor;
+          rp.moving = true;
+          rp.walkFrame = (rp.walkFrame || 0) + dt * 7;
+        } else {
+          rp.moving = false;
+        }
+      }
+
+      for (let i = particles.length - 1; i >= 0; i--) {
+        const pt = particles[i];
+        pt.x += pt.vx * dt;
+        pt.y += pt.vy * dt;
+        pt.life -= dt;
+        if (pt.life <= 0) particles.splice(i, 1);
+      }
+
+      for (let i = floatingTexts.length - 1; i >= 0; i--) {
+        floatingTexts[i].y -= 28 * dt;
+        floatingTexts[i].life -= dt;
+        if (floatingTexts[i].life <= 0) floatingTexts.splice(i, 1);
+      }
+
+      const vw = viewportEl.clientWidth || window.innerWidth;
+      const vh = viewportEl.clientHeight || window.innerHeight;
+      const zoom = Math.max(0.80, Math.min(1.05, vw / 420));
+      const viewW = vw / zoom;
+      const viewH = vh / zoom;
+
+      let camX = localPlayer.x - viewW / 2;
+      let camY = localPlayer.y - viewH / 2;
+      camX = Math.max(0, Math.min(WORLD_W - viewW, camX));
+      camY = Math.max(0, Math.min(WORLD_H - viewH, camY));
+
+      let shakeX = 0, shakeY = 0;
+      if (screenShake > 0.2) {
+        shakeX = (Math.random() - 0.5) * screenShake;
+        shakeY = (Math.random() - 0.5) * screenShake;
+        screenShake *= Math.pow(0.04, dt);
+      } else {
+        screenShake = 0;
+      }
+
+      ctx.clearRect(0, 0, vw, vh);
+      ctx.save();
+      ctx.scale(zoom, zoom);
+      ctx.translate(-camX + shakeX, -camY + shakeY);
+      drawWorld(ctx);
+      ctx.restore();
+
+      const vig = ctx.createRadialGradient(vw / 2, vh / 2, vw * 0.35, vw / 2, vh / 2, vh * 0.72);
+      vig.addColorStop(0, 'rgba(255, 245, 220, 0.03)');
+      vig.addColorStop(1, 'rgba(10, 20, 15, 0.22)');
+      ctx.fillStyle = vig;
+      ctx.fillRect(0, 0, vw, vh);
+
+      drawDirectionArrow(ctx, camX, camY, zoom, vw, vh);
+
+      requestAnimationFrame(gameLoop);
+    }
+
+    function updateLocalPlayer(dt) {
+      const now = Date.now();
+      if (Math.abs(localPlayer.vx) > 2 || Math.abs(localPlayer.vy) > 2) {
+        moveWithCollision(localPlayer, localPlayer.vx * dt, localPlayer.vy * dt);
+        localPlayer.vx *= Math.pow(0.05, dt);
+        localPlayer.vy *= Math.pow(0.05, dt);
+      }
+
+      if (now < localPlayer.stunUntil) {
+        localPlayer.moving = false;
+        return;
+      }
+
+      let ix = joy.active ? joy.dx : 0;
+      let iy = joy.active ? joy.dy : 0;
+      if (keys['ArrowUp'] || keys['KeyW']) iy -= 1;
+      if (keys['ArrowDown'] || keys['KeyS']) iy += 1;
+      if (keys['ArrowLeft'] || keys['KeyA']) ix -= 1;
+      if (keys['ArrowRight'] || keys['KeyD']) ix += 1;
+
+      const mag = Math.hypot(ix, iy);
+      if (mag > 0.1) {
+        const nx = ix / Math.max(1, mag);
+        const ny = iy / Math.max(1, mag);
+        const speed = localPlayer.carrying ? 108 : 122;
+        moveWithCollision(localPlayer, nx * speed * dt, ny * speed * dt);
+        localPlayer.moving = true;
+        localPlayer.walkFrame += dt * 7.2;
+        if (Math.random() < 0.2) spawnDust(localPlayer.x, localPlayer.y + 12);
+        if (Math.abs(nx) > Math.abs(ny)) localPlayer.dir = nx > 0 ? 'right' : 'left';
+        else localPlayer.dir = ny > 0 ? 'down' : 'up';
+        syncLocalPlayerToCloud();
+      } else {
+        localPlayer.moving = false;
+        // Tetap kirim heartbeat berkala saat diam agar tidak dianggap offline
+        if (Date.now() - lastCloudSync > 4000) syncLocalPlayerToCloud(true);
+      }
+    }
+
+    function updateCooldownUI() {
+      const cdEl = document.getElementById('btnBCooldown');
+      const remain = PUSH_COOLDOWN_MS - (Date.now() - localPlayer.lastPushAt);
+      if (remain > 0) {
+        cdEl.classList.remove('hidden');
+        cdEl.textContent = (remain / 1000).toFixed(1);
+      } else {
+        cdEl.classList.add('hidden');
+      }
+    }
+
+    // =========================================================================
+    // 14. TIMER 5 MENIT PER INDIVIDU, TOP 3 HUD, & SCOREBOARD AKHIR (BARIS 11)
+    // =========================================================================
+    function getCombinedLeaderboard() {
+      const map = new Map();
+      for (const [id, data] of globalScores.entries()) {
+        map.set(id, { id, nick: data.nick || 'Pemain', score: Number(data.score) || 0 });
+      }
+      for (const b of bots) {
+        map.set(b.id, { id: b.id, nick: b.nick, score: b.score });
+      }
+      map.set(localPlayer.id, { id: localPlayer.id, nick: localPlayer.nick, score: localPlayer.score, isMe: true });
+
+      const list = Array.from(map.values());
+      list.sort((a, b) => b.score - a.score);
+      return list;
+    }
+
+    function updateTop3HUD() {
+      const el = document.getElementById('hudTop3');
+      if (!el) return;
+      const top3 = getCombinedLeaderboard().slice(0, 3);
+      const medals = ['🥇', '🥈', '🥉'];
+      el.innerHTML = top3.map((p, idx) => `
+        <div class="flex items-center justify-between ${p.id === localPlayer.id ? 'text-amber-300 font-bold' : 'text-white/95'}">
+          <span class="truncate">${medals[idx]} ${escapeHtml(p.nick)}</span>
+          <span class="font-pixel text-[10px] ml-2">${p.score}</span>
+        </div>
+      `).join('');
+    }
+
+    function startIndividualTimer() {
+      clearInterval(timerInterval);
+      remainingSec = GAME_DURATION_SEC;
+      updateTimerText();
+      timerInterval = setInterval(() => {
+        if (!gameRunning) return;
+        remainingSec--;
+        updateTimerText();
+        if (remainingSec <= 0) {
+          endGameSession(false);
+        }
+      }, 1000);
+    }
+
+    function updateTimerText() {
+      const m = String(Math.floor(Math.max(0, remainingSec) / 60)).padStart(2, '0');
+      const s = String(Math.max(0, remainingSec) % 60).padStart(2, '0');
+      const el = document.getElementById('hudTimer');
+      if (el) el.textContent = `${m}:${s}`;
+    }
+
+    async function endGameSession(isManualExit) {
+      gameRunning = false;
+      clearInterval(timerInterval);
+      stopBGM();
+      removeLocalPlayerFromCloud();
+      syncScoreToCloud();
+
+      document.getElementById('hudLayer').classList.add('hidden');
+      document.getElementById('scoreboardModal').classList.remove('hidden');
+      document.getElementById('endTitle').textContent = isManualExit ? '🏁 KELUAR DARI GAME' : '🏆 WAKTU HABIS!';
+
+      const board = getCombinedLeaderboard();
+      const top10 = board.slice(0, 10);
+      const myRankIdx = board.findIndex(p => p.id === localPlayer.id);
+      const myRank = myRankIdx >= 0 ? myRankIdx + 1 : board.length + 1;
+
+      document.getElementById('scoreTop10List').innerHTML = top10.map((p, i) => `
+        <div class="grid grid-cols-12 items-center px-3 py-1.5 text-base ${p.id === localPlayer.id ? 'bg-amber-100 font-bold text-amber-950' : 'text-slate-800'}">
+          <div class="col-span-2 font-pixel text-[10px]">#${i + 1}</div>
+          <div class="col-span-7 truncate">${escapeHtml(p.nick)}</div>
+          <div class="col-span-3 text-right font-pixel text-[10px]">${p.score} PTS</div>
+        </div>
+      `).join('');
+
+      document.getElementById('scoreMyRankRow').innerHTML = `
+        <div class="col-span-2 font-pixel text-xs">#${myRank}</div>
+        <div class="col-span-7 truncate">${escapeHtml(localPlayer.nick)}</div>
+        <div class="col-span-3 text-right font-pixel text-xs">${localPlayer.score} PTS</div>
+      `;
+
+      const statusEl = document.getElementById('sheetSyncStatus');
+      if (GOOGLE_SHEET_WEBHOOK_URL) {
+        statusEl.textContent = '⏳ Menyimpan skor ke Google Sheets...';
+        const ok = await sendToGoogleSheet({
+          type: 'finish',
+          event: isManualExit ? 'exit' : 'timeout',
+          wa: localPlayer.wa,
+          nickname: localPlayer.nick,
+          character: CHARACTERS[localPlayer.charId].name,
+          score: localPlayer.score,
+          timestamp: new Date().toISOString()
+        });
+        statusEl.textContent = ok
+          ? '✅ Data & skor berhasil dikirim ke Google Sheets!'
+          : '⚠️ Gagal terhubung ke Google Sheets (cek koneksi / URL).';
+      } else {
+        statusEl.textContent = '💡 Tip: Isi GOOGLE_SHEET_WEBHOOK_URL di kode untuk simpan otomatis ke Google Sheets.';
+      }
+    }
+
+    // =========================================================================
+    // 15. UI EVENTS (30 CHARS, QR, JOYSTICK, CHAT)
+    // =========================================================================
+    function renderCharGrid() {
+      const grid = document.getElementById('charGrid');
+      const start = selectedGenderTab === 'M' ? 0 : 15;
+      grid.innerHTML = '';
+      for (let i = start; i < start + 15; i++) {
+        const c = CHARACTERS[i];
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = `p-1 rounded-lg border-2 flex flex-col items-center justify-center transition ${
+          selectedCharId === i ? 'border-amber-600 bg-amber-200 scale-105' : 'border-amber-900/20 bg-white/70 hover:bg-amber-100'
+        }`;
+        const mini = document.createElement('canvas');
+        mini.width = 36; mini.height = 42;
+        drawPixelCharacter(mini.getContext('2d'), 18, 25, c, 'down', 0, { scale: 0.95 });
+        btn.appendChild(mini);
+        btn.onclick = () => { selectedCharId = i; renderCharGrid(); updateCharPreview(); };
+        grid.appendChild(btn);
+      }
+    }
+
+    function updateCharPreview() {
+      const c = CHARACTERS[selectedCharId];
+      document.getElementById('charPreviewName').textContent = `${c.name} (#${c.id + 1})`;
+    }
+
+    let previewFrame = 0;
+    setInterval(() => {
+      if (document.getElementById('loginModal').classList.contains('hidden')) return;
+      previewFrame++;
+      const pCtx = document.getElementById('charPreviewCanvas').getContext('2d');
+      pCtx.clearRect(0, 0, 96, 96);
+      drawPixelCharacter(pCtx, 48, 64, CHARACTERS[selectedCharId], 'down', previewFrame * 0.85, { scale: 2.1, moving: true });
+    }, 140);
+
+    document.getElementById('tabMale').onclick = () => {
+      selectedGenderTab = 'M';
+      document.getElementById('tabMale').className = 'px-2 py-0.5 rounded text-xs font-bold bg-amber-800 text-white';
+      document.getElementById('tabFemale').className = 'px-2 py-0.5 rounded text-xs font-bold bg-amber-200 text-amber-950';
+      renderCharGrid();
+    };
+    document.getElementById('tabFemale').onclick = () => {
+      selectedGenderTab = 'F';
+      document.getElementById('tabFemale').className = 'px-2 py-0.5 rounded text-xs font-bold bg-amber-800 text-white';
+      document.getElementById('tabMale').className = 'px-2 py-0.5 rounded text-xs font-bold bg-amber-200 text-amber-950';
+      renderCharGrid();
+    };
+
+    let qrGenerated = false;
+    document.getElementById('btnShowQR').onclick = () => {
+      document.getElementById('qrModal').classList.remove('hidden');
+      if (!qrGenerated) {
+        const box = document.getElementById('qrCodeBox');
+        box.innerHTML = '';
+        if (typeof QRCode !== 'undefined') new QRCode(box, { text: window.location.href, width: 180, height: 180 });
+        else box.innerHTML = `<div class="text-xs break-all p-2">${window.location.href}</div>`;
+        qrGenerated = true;
+      }
+    };
+    document.getElementById('btnCloseQR').onclick = () => document.getElementById('qrModal').classList.add('hidden');
+
+    document.getElementById('btnStartGame').onclick = () => {
+      const wa = document.getElementById('inputWA').value.replace(/\D/g, '');
+      const nick = document.getElementById('inputNick').value.trim();
+      const errEl = document.getElementById('loginError');
+
+      if (wa.length < 9) { errEl.textContent = 'Masukkan Nomor WhatsApp yang valid (min 9 digit).'; errEl.classList.remove('hidden'); return; }
+      if (nick.length < 2) { errEl.textContent = 'Masukkan Nickname minimal 2 huruf.'; errEl.classList.remove('hidden'); return; }
+      if (remotePlayers.size >= MAX_PLAYERS) { errEl.textContent = 'Room sudah penuh (15/15 pemain).'; errEl.classList.remove('hidden'); return; }
+
+      errEl.classList.add('hidden');
+      initAudio();
+
+      localPlayer.wa = wa; localPlayer.nick = nick; localPlayer.charId = selectedCharId;
+      localPlayer.x = 1135 + (Math.random() * 30 - 15);
+      localPlayer.y = 550 + (Math.random() * 30 - 15);
+      localPlayer.score = 0; localPlayer.delivered = 0; localPlayer.carrying = false;
+      localPlayer.stunUntil = 0; localPlayer.knockedDownUntil = 0;
+
+      sendToGoogleSheet({
+        type: 'join', event: 'register', wa: localPlayer.wa, nickname: localPlayer.nick,
+        character: CHARACTERS[localPlayer.charId].name, score: 0, timestamp: new Date().toISOString()
+      });
+
+      if (document.getElementById('chkBots').checked) spawnDemoBots();
+      else bots = [];
+
+      document.getElementById('loginModal').classList.add('hidden');
+      document.getElementById('hudLayer').classList.remove('hidden');
+      document.getElementById('hudMyScore').textContent = '0';
+      updateCarryUI();
+
+      gameRunning = true;
+      startBGM();
+      updateMusicButtonUI();
+      ensureSnacksSpawned();
+      ensureSnacksSpawned();
+      startIndividualTimer();
+      updateTop3HUD();
+      syncLocalPlayerToCloud(true);
+      syncScoreToCloud();
+    };
+
+    document.getElementById('btnPlayAgain').onclick = () => {
+      document.getElementById('scoreboardModal').classList.add('hidden');
+      document.getElementById('hudLayer').classList.remove('hidden');
+      localPlayer.x = 1135; localPlayer.y = 550;
+      localPlayer.score = 0; localPlayer.delivered = 0; localPlayer.carrying = false;
+      document.getElementById('hudMyScore').textContent = '0';
+      updateCarryUI();
+      gameRunning = true;
+      startBGM();
+      updateMusicButtonUI();
+      startIndividualTimer();
+      syncLocalPlayerToCloud(true);
+    };
+
+    document.getElementById('btnBackMenu').onclick = () => {
+      stopBGM();
+      document.getElementById('scoreboardModal').classList.add('hidden');
+      document.getElementById('loginModal').classList.remove('hidden');
+    };
+
+    document.getElementById('btnExitGame').onclick = () => endGameSession(true);
+    document.getElementById('btnMute').onclick = () => {
+      soundMuted = !soundMuted;
+      document.getElementById('btnMute').textContent = soundMuted ? '🔇' : '🔊';
+    };
+    document.getElementById('btnToggleMusic').onclick = () => {
+      musicMuted = !musicMuted;
+      updateMusicButtonUI();
+    };
+    document.getElementById('btnA').addEventListener('pointerdown', (e) => { e.preventDefault(); handleButtonA(); });
+    document.getElementById('btnB').addEventListener('pointerdown', (e) => { e.preventDefault(); handleButtonB(); });
+
+    document.getElementById('btnToggleChat').onclick = () => document.getElementById('chatBox').classList.toggle('hidden');
+    document.getElementById('chatForm').onsubmit = (e) => {
+      e.preventDefault();
+      const inp = document.getElementById('chatInput');
+      sendChatMessage(inp.value);
+      inp.value = '';
+      document.getElementById('mentionChips').classList.add('hidden');
+    };
+    document.getElementById('chatInput').addEventListener('input', (e) => {
+      const val = e.target.value;
+      const chips = document.getElementById('mentionChips');
+      if (val.endsWith('@')) {
+        const names = [...Array.from(remotePlayers.values()).map(p => p.nick), ...bots.map(b => b.nick)].slice(0, 8);
+        if (names.length > 0) {
+          chips.innerHTML = names.map(n => `<button type="button" class="px-1.5 py-0.5 rounded bg-amber-500/80 text-slate-950 text-xs font-bold">@${escapeHtml(n)}</button>`).join('');
+          chips.classList.remove('hidden'); chips.classList.add('flex');
+          chips.querySelectorAll('button').forEach(b => {
+            b.onclick = () => { e.target.value = val + b.textContent.slice(1) + ' '; chips.classList.add('hidden'); e.target.focus(); };
+          });
+        }
+      } else {
+        chips.classList.add('hidden');
+      }
+    });
+
+    // Virtual Analog Joystick
+    const joyZone = document.getElementById('joystickZone');
+    const joyKnob = document.getElementById('joystickKnob');
+    const MAX_JOY_R = 36;
+    function updateJoystick(clientX, clientY) {
+      const rect = joyZone.getBoundingClientRect();
+      let dx = clientX - (rect.left + rect.width / 2);
+      let dy = clientY - (rect.top + rect.height / 2);
+      const dist = Math.hypot(dx, dy);
+      if (dist > MAX_JOY_R) { dx = (dx / dist) * MAX_JOY_R; dy = (dy / dist) * MAX_JOY_R; }
+      joy.dx = dx / MAX_JOY_R; joy.dy = dy / MAX_JOY_R;
+      joyKnob.style.transform = `translate(${dx}px, ${dy}px)`;
+    }
+    function resetJoystick() { joy.active = false; joy.dx = 0; joy.dy = 0; joyKnob.style.transform = 'translate(0px, 0px)'; }
+    joyZone.addEventListener('pointerdown', (e) => { e.preventDefault(); joyZone.setPointerCapture(e.pointerId); joy.active = true; updateJoystick(e.clientX, e.clientY); });
+    joyZone.addEventListener('pointermove', (e) => { if (!joy.active) return; e.preventDefault(); updateJoystick(e.clientX, e.clientY); });
+    joyZone.addEventListener('pointerup', resetJoystick);
+    joyZone.addEventListener('pointercancel', resetJoystick);
+
+    window.addEventListener('keydown', (e) => {
+      if (document.activeElement.tagName === 'INPUT') return;
+      keys[e.code] = true;
+      if (e.code === 'Space' || e.code === 'KeyE') handleButtonA();
+      if (e.code === 'ShiftLeft' || e.code === 'KeyF') handleButtonB();
+    });
+    window.addEventListener('keyup', (e) => { keys[e.code] = false; });
+
+    // Otomatis simpan skor jika pemain menutup browser / tab sebelum waktu habis
+    window.addEventListener('pagehide', () => {
+      if (gameRunning) {
+        removeLocalPlayerFromCloud();
+        if (localPlayer.wa) {
+          sendToGoogleSheetBeacon({
+            type: 'finish',
+            event: 'tab_close',
+            wa: localPlayer.wa,
+            nickname: localPlayer.nick,
+            character: CHARACTERS[localPlayer.charId].name,
+            score: localPlayer.score,
+            timestamp: new Date().toISOString()
+          });
+        }
+      }
+    });
+
+    window.onload = async () => {
+      renderCharGrid();
+      updateCharPreview();
+      spawnInitialCars();
+      await initFirebase();
+      requestAnimationFrame(gameLoop);
+    };
+  </script>
+</body>
+</html>
